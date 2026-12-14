@@ -14,8 +14,10 @@ try {
         PDO::ATTR_EMULATE_PREPARES => false
     ];
     if ($ca = getenv('DB_SSL_CA')) {
-        $options[PDO::MYSQL_ATTR_SSL_CA] = $ca;
-        $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+        $caAttribute = defined('Pdo\\Mysql::ATTR_SSL_CA') ? constant('Pdo\\Mysql::ATTR_SSL_CA') : PDO::MYSQL_ATTR_SSL_CA;
+        $verifyAttribute = defined('Pdo\\Mysql::ATTR_SSL_VERIFY_SERVER_CERT') ? constant('Pdo\\Mysql::ATTR_SSL_VERIFY_SERVER_CERT') : PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT;
+        $options[$caAttribute] = $ca;
+        $options[$verifyAttribute] = true;
     }
     $pdo = new PDO($dsn, $DB_USER, $DB_PASS, $options);
 } catch (PDOException $e) {
