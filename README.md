@@ -15,6 +15,6 @@ After importing the base Manaweyy schema, run migrations `001_add_case_metadata.
 
 ## Local database configuration
 
-`htdocs/backend/config/db.php` is excluded from Git because the supplied source archive contains private connection settings. It remains in this local working copy so the original app files are preserved. For a new clone, copy `htdocs/backend/config/db.php.example` to `htdocs/backend/config/db.php` and configure the PHP runtime variables `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASS`. Keep real values outside Git.
+`htdocs/backend/config/db.php` contains environment lookups and local defaults only. Configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` and `DB_SSL_CA` in the server environment; keep credential values outside Git. Set `APP_DB_SESSIONS=1` and apply migration 003 for database-backed sessions on serverless hosting.
 
-No Git remote is configured. The repository is local until a remote is explicitly chosen.
+The private GitHub remote is configured. Cloud deployment and MCP connectivity remain subject to verification.
