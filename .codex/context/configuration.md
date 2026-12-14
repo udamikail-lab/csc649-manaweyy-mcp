@@ -44,3 +44,5 @@ The actual web app is `htdocs/index.php`. It needs a PHP web server and a config
 `htdocs/backend/config/db.php` reads `DB_PORT` and optional `DB_SSL_CA` in addition to DB_HOST, DB_NAME, DB_USER and DB_PASS; supplying DB_SSL_CA enables certificate verification. It contains defaults and environment lookups only, no stored secrets. TiDB requires TLS.
 
 The TLS option constants use `Pdo\\Mysql` on PHP 8.5 and fall back to `PDO::MYSQL_ATTR_*` on earlier PHP. This prevents deprecation output from breaking session headers. The database connection reached TiDB on the first Vercel deployment; session behavior still requires a live check after this change.
+
+MCP serverless configuration: `mcp_server/api/index.py`, `mcp_server/vercel.json`; `DB_SSL_CA` supplies the trust bundle for PyMySQL. `.codex/mcp_runtime/` is an ignored local virtual environment used for ASGI checks.

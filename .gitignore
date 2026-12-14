@@ -10,3 +10,4 @@
 
 # Generated bundles
 *.zip
+/.codex/mcp_runtime/

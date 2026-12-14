@@ -175,3 +175,5 @@ app.js scan/quick action → FileAPI.action()
 Deployment preparation: `database/base_schema.sql` is a schema-only dump of the isolated local database, pending TiDB compatibility verification; see `.codex/context/database.md`.
 
 Vercel routing: `vercel.json` → `api/index.php`; session persistence: `start_app_session()` in `htdocs/backend/helpers/session.php` → `app_sessions` (migration `003_app_sessions.sql`). See `.codex/context/configuration.md` and `backend.md`. Cloud behavior pending verification.
+
+MCP serverless entry: `mcp_server/api/index.py` exports `app`; `mcp_server/vercel.json` routes requests when deployed as a separate Vercel project rooted at `mcp_server/`. `_database_tls()` in `mcp_server/main.py` configures certificate verification when `DB_SSL_CA` is set. See `.codex/context/mcp.md`.

@@ -83,3 +83,7 @@ POST htdocs/backend/api/chatbot.php
 - API key is server-side only. PHP does not log provider response body or token values.
 - Do not use production records until data-handling expectations and OpenAI account controls have been reviewed.
 - External network, keys, database access and GCE hosting are unconfigured in this working copy, so real assistant search is not live until deployment setup is completed.
+
+## Vercel MCP entrypoint
+
+`mcp_server/api/index.py` exports `app` from `server.streamable_http_app()` using JSON and stateless HTTP at `/mcp`; `mcp_server/vercel.json` forwards requests to it when `mcp_server/` is the separate project root. Vercel hosting is not yet verified. The existing `main()` still runs the standalone VM service. `main.py::_database_tls()` returns an SSL context with hostname/certificate verification when `DB_SSL_CA` is set, otherwise None; both `_search_files_sync()` and `_get_file_status_sync()` pass it to PyMySQL. Keep the MCP database account SELECT-only. Local ASGI checks: unauthenticated tool listing returned 401; a signed test token returned the two tool definitions. No live database tool call has been verified.

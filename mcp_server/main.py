@@ -9,6 +9,7 @@ import hmac
 import json
 import os
 import re
+import ssl
 import time
 from typing import Any
 
@@ -76,6 +77,11 @@ def _required_env(name: str) -> str:
     if not value:
         raise RuntimeError(f"Missing required environment variable: {name}")
     return value
+
+
+def _database_tls() -> ssl.SSLContext | None:
+    ca_path = os.environ.get('DB_SSL_CA', '').strip()
+    return ssl.create_default_context(cafile=ca_path) if ca_path else None
 
 
 def _search_files_sync(workspace_id: int, query: str, limit: int) -> list[dict[str, Any]]:
@@ -155,6 +161,7 @@ def _search_files_sync(workspace_id: int, query: str, limit: int) -> list[dict[s
         connect_timeout=8,
         read_timeout=15,
         write_timeout=8,
+        ssl=_database_tls(),
     )
     try:
         with connection.cursor() as cursor:
@@ -211,6 +218,7 @@ def _get_file_status_sync(workspace_id: int, file_reference: str) -> list[dict[s
         connect_timeout=8,
         read_timeout=15,
         write_timeout=8,
+        ssl=_database_tls(),
     )
     try:
         with connection.cursor() as cursor:
