@@ -42,7 +42,7 @@ Manaweyy DOC is a PHP/MySQL physical-file tracker with a JavaScript single-page 
 | View movement history | `renderHistory()`, `openFileHistory()`; `htdocs/backend/api/movements.php` |
 | File assistant widget | `htdocs/assets/js/chatbot.js`; workspace bridge `syncChatbotContext()` in `app.js` |
 | Assistant HTTP request | `ChatbotAPI.ask()` in `htdocs/assets/js/api.js`; authenticated `POST htdocs/backend/api/chatbot.php` |
-| Natural-language metadata search/status | Responses API request in `chatbot.php` → remote MCP `/mcp` → `search_file_metadata()` or `get_file_status()` in `mcp_server/main.py` |
+| Natural-language metadata search/status | Gemini function-calling bridge in `chatbot.php` → remote MCP `/mcp` → `search_file_metadata()` or `get_file_status()` in `mcp_server/main.py` |
 | Admin users and join requests | `renderUsers()`, `renderJoinRequests()`; `users.php`, `join_requests.php` |
 
 ## Main Call Chains
@@ -54,7 +54,8 @@ chatbot.js sendMessage()
 → POST backend/api/chatbot.php
 → require_login() + require_workspace_access()
 → create_chatbot_mcp_token(userId, workspaceId, MCP URL, shared secret)
-→ OpenAI Responses API with only the allowed MCP tools search_file_metadata and get_file_status
+→ Gemini generateContent selects an allowlisted tool
+→ chatbot_mcp_call() calls MCP with the signed token
 → SignedWorkspaceTokenVerifier.verify_token()
 → _authenticated_workspace_id() reads workspace_id from verified token claims
 → search_file_metadata() runs _search_files_sync() or get_file_status() runs _get_file_status_sync()
@@ -74,7 +75,7 @@ openAddFileModal()
 → files row plus normal QR/Create movement
 ```
 
-The camera/OCR chain does not send the captured frame or raw text to PHP, OpenAI or MCP. Searchable metadata saved by the user is available to the read-only MCP query.
+The camera/OCR chain does not send the captured frame or raw text to PHP, Gemini or MCP. Searchable metadata saved by the user is available to the read-only MCP query.
 
 ```text
 Login/workspace state
@@ -126,7 +127,7 @@ app.js scan/quick action → FileAPI.action()
 | `htdocs/assets/js/api.js` | Same-origin JSON fetch and API objects | frontend.md |
 | `htdocs/assets/js/app.js` | Login/workspace/page state, file workflows and UI renderers | frontend.md |
 | `htdocs/assets/js/chatbot.js` | Floating assistant presentation and in-memory conversation | frontend.md |
-| `htdocs/backend/api/chatbot.php` | Session/workspace guard and OpenAI Responses API bridge | backend.md, mcp.md |
+| `htdocs/backend/api/chatbot.php` | Session/workspace guard and Gemini generateContent API bridge | backend.md, mcp.md |
 | `htdocs/backend/api/dashboard.php` | Workspace summary and five recent movements | backend.md |
 | `htdocs/backend/api/file_actions.php` | Borrow, return and mark-missing writes | backend.md |
 | `htdocs/backend/api/files.php` | File metadata CRUD and movement logging | backend.md |
@@ -157,8 +158,8 @@ app.js scan/quick action → FileAPI.action()
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | `htdocs/backend/api/chatbot.php` | Server-side Responses API authentication |
-| `OPENAI_MODEL` | `htdocs/backend/api/chatbot.php` | Responses model; sample default is `gpt-5.4-mini` |
+| `GEMINI_API_KEY` | `htdocs/backend/api/chatbot.php` | Server-side Gemini API authentication |
+| `GEMINI_MODEL` | `htdocs/backend/api/chatbot.php` | Gemini model; sample default is `gemini-flash-latest` |
 | `MANAWEYY_MCP_URL` | `htdocs/backend/api/chatbot.php` | Public MCP URL ending in `/mcp` |
 | `MANAWEYY_MCP_SHARED_SECRET` | PHP endpoint and MCP verifier | HMAC-signs short-lived workspace tokens |
 | `MCP_SERVER_URL` | `mcp_server/main.py` | MCP public URL/audience |
@@ -177,3 +178,5 @@ Deployment preparation: `database/base_schema.sql` is a schema-only dump of the 
 Vercel routing: `vercel.json` → `api/index.php`; session persistence: `start_app_session()` in `htdocs/backend/helpers/session.php` → `app_sessions` (migration `003_app_sessions.sql`). See `.codex/context/configuration.md` and `backend.md`. Cloud behavior pending verification.
 
 MCP serverless entry: `mcp_server/api/index.py` exports `app`; `mcp_server/vercel.json` routes requests when deployed as a separate Vercel project rooted at `mcp_server/`. `_database_tls()` in `mcp_server/main.py` configures certificate verification when `DB_SSL_CA` is set. See `.codex/context/mcp.md`.
+
+Gemini bridge: `chatbot_post_json()` and `chatbot_mcp_call()` in `htdocs/backend/api/chatbot.php`; function-calling and live integration remain unverified. See `.codex/context/mcp.md`.

@@ -4,7 +4,7 @@ Last verified: 2026-12-14. Confidence: HIGH for the two read-only tool definitio
 
 ## Architecture and security boundary
 
-Browser widget → same-origin PHP session endpoint → OpenAI Responses API → two remote read-only MCP tools → MCP VM → read-only MySQL account. No Chatwoot. The chatbot/MCP never reads physical file bytes or OCR text. Add File camera OCR is browser-local; only user-reviewed metadata is sent to PHP and later searchable by MCP. Metadata and tool results are sent through the OpenAI API to formulate chatbot answers; PHP sets `store=false`.
+Browser widget → same-origin PHP session endpoint → Gemini generateContent API → PHP tool bridge → two remote read-only MCP tools → MCP VM → read-only MySQL account. No Chatwoot. The chatbot/MCP never reads physical file bytes or OCR text. Add File camera OCR is browser-local; only user-reviewed metadata is sent to PHP and later searchable by MCP. Metadata and tool results are sent to Gemini to formulate chatbot answers. Google AI Studio free-tier data terms apply; use synthetic records.
 
 The PHP route checks current session and workspace membership, then signs `user_id`, `workspace_id`, audience URL and expiry. MCP verifies signature, expiry and audience. Neither MCP tool accepts a workspace argument; both use only `workspace_id` from verified token claims. Use a dedicated MySQL account restricted to SELECT on `files`, `locations` and `users`.
 
@@ -60,7 +60,7 @@ Runs `server.run_streamable_http_async()` on configured host/port and `/mcp`, JS
 POST htdocs/backend/api/chatbot.php
 → PHP session + require_workspace_access()
 → signed token expires in 300 seconds
-→ OpenAI Responses tool server_url + Bearer token
+→ Gemini function call → PHP MCP bridge with signed Bearer token
 → MCP auth verifier
 → `search_file_metadata(query, limit)` for discovery or `get_file_status(file_reference)` for a specific file
 → `_authenticated_workspace_id()` reads workspace claim from AccessToken, never tool arguments
@@ -74,14 +74,14 @@ POST htdocs/backend/api/chatbot.php
 | --- | --- |
 | `mcp_server/requirements.txt` | Pins MCP SDK to `>=2.3,<3`, PyMySQL and python-dotenv. |
 | `mcp_server/.env.example` | Names only; actual secrets belong in VM environment outside web root. |
-| `htdocs/.env.example` | Names only for OpenAI API key/model, MCP URL and shared HMAC key in PHP runtime. |
+| `htdocs/.env.example` | Names only for Gemini API key/model, MCP URL and shared HMAC key in PHP runtime. |
 
 ## Data handling
 
-- OpenAI model defaults to `gpt-5.4-mini` in the PHP endpoint; it can be changed using `OPENAI_MODEL`.
+- Gemini model defaults to `gemini-flash-latest` in the PHP endpoint; it can be changed using `GEMINI_MODEL`.
 - Remote MCP `allowed_tools` contains only `search_file_metadata` and `get_file_status`; approval is skipped because both tools are read-only and restricted server-side.
 - API key is server-side only. PHP does not log provider response body or token values.
-- Do not use production records until data-handling expectations and OpenAI account controls have been reviewed.
+- Do not use production records until data-handling expectations and Google account controls have been reviewed.
 - External network, keys, database access and GCE hosting are unconfigured in this working copy, so real assistant search is not live until deployment setup is completed.
 
 ## Vercel MCP entrypoint
@@ -89,3 +89,6 @@ POST htdocs/backend/api/chatbot.php
 `mcp_server/api/index.py` exports `app` from `server.streamable_http_app()` using JSON and stateless HTTP at `/mcp`; `mcp_server/vercel.json` forwards requests to it when `mcp_server/` is the separate project root. Vercel hosting is not yet verified. The existing `main()` still runs the standalone VM service. `main.py::_database_tls()` returns an SSL context with hostname/certificate verification when `DB_SSL_CA` is set, otherwise None; both `_search_files_sync()` and `_get_file_status_sync()` pass it to PyMySQL. Keep the MCP database account SELECT-only. Local ASGI checks: unauthenticated tool listing returned 401; a signed test token returned the two tool definitions. No live database tool call has been verified.
 
 TiDB Starter rejects `START TRANSACTION READ ONLY` as a noop (observed in SQL Editor). Set `DB_READ_ONLY_TRANSACTION=0` only with a dedicated account restricted by database grants to SELECT on the three required tables. Queries remain SELECT-only and workspace-scoped. No such account has yet been configured or tested for this deployment.
+
+## Gemini PHP bridge (pending live verification)
+`htdocs/backend/api/chatbot.php` authenticates user and workspace, signs the workspace token, sends bounded history and function declarations to Gemini `generateContent`, then executes only allowlisted `search_file_metadata` and `get_file_status` through MCP JSON-RPC. `chatbot_post_json()` performs bounded JSON POSTs to configured services; errors return a generic 502. `chatbot_mcp_call()` sends a signed bearer token and protocol header, rejects unknown tool names and tool errors, returns text content. The function-calling loop preserves Gemini model content (including thought signatures), sends function responses, and limits rounds and tool count. Network effects: Gemini and MCP requests. Inputs: GEMINI_API_KEY, GEMINI_MODEL (default gemini-flash-latest), MANAWEYY_MCP_URL, MANAWEYY_MCP_SHARED_SECRET. Live Gemini/MCP calls and TiDB read-only account are not yet configured or tested.

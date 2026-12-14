@@ -70,7 +70,7 @@ Password: admin123
 
 ## Document Camera Scan
 
-In Add File, choose **Scan page**, allow camera access, capture a page and review suggestions for court case number, case title, court, case filing date, practice area, document type and tags. Enter the firm's internal matter ID and client reference when they are not printed on the page. These references should be codes; the prototype uses synthetic values. Extraction uses local browser OCR and simple field rules; suggestions need staff review before saving. The app does not save the captured image or raw OCR text and does not send either to PHP, OpenAI or MCP. The first scan downloads Tesseract.js worker/core and English language data from the configured CDN; camera access needs localhost or HTTPS.
+In Add File, choose **Scan page**, allow camera access, capture a page and review suggestions for court case number, case title, court, case filing date, practice area, document type and tags. Enter the firm's internal matter ID and client reference when they are not printed on the page. These references should be codes; the prototype uses synthetic values. Extraction uses local browser OCR and simple field rules; suggestions need staff review before saving. The app does not save the captured image or raw OCR text and does not send either to PHP, Gemini or MCP. The first scan downloads Tesseract.js worker/core and English language data from the configured CDN; camera access needs localhost or HTTPS.
 
 ## Important Notes
 
@@ -80,7 +80,7 @@ In Add File, choose **Scan page**, allow camera access, capture a page and revie
 
 ## File Assistant (MCP)
 
-Manaweyy DOC includes a floating assistant for read-only questions about law-firm physical file records. Its `search_file_metadata` tool finds relevant matters and files; `get_file_status` returns recorded status, location and holder for an identified file. Both search firm matter ID, synthetic client reference and court case/docket number separately, while preserving ambiguous legacy matter codes. They never open physical files or change records. The assistant uses the OpenAI Responses API and a separate MCP service; it does not use Chatwoot.
+Manaweyy DOC includes a floating assistant for read-only questions about law-firm physical file records. Its `search_file_metadata` tool finds relevant matters and files; `get_file_status` returns recorded status, location and holder for an identified file. Both search firm matter ID, synthetic client reference and court case/docket number separately, while preserving ambiguous legacy matter codes. They never open physical files or change records. The assistant uses the Gemini generateContent API and a separate MCP service; it does not use Chatwoot.
 
 Run both metadata migrations before starting the updated app/MCP. Camera OCR only fills suggestions in the Add File form. MCP sees only metadata values the user saves; it never sees image frames or raw OCR text.
 
@@ -93,9 +93,9 @@ Run both metadata migrations before starting the updated app/MCP. Camera OCR onl
 5. Set the remaining PHP variables from `.env.example` in the Apache/PHP runtime. PHP does not load `.env.example` automatically. The server needs the PHP cURL extension.
 6. In `mcp_server`, install `requirements.txt`, copy `.env.example` to a private environment file outside the public web root, fill in the VM values, and run `python main.py` behind the HTTPS proxy.
 
-The PHP endpoint checks the user's login and workspace membership before making a request. It signs a short-lived token containing that workspace ID. Both MCP tools take the workspace only from this signed token and use read-only SQL transactions. The browser never receives the OpenAI key or MCP signing secret.
+The PHP endpoint checks the user's login and workspace membership before making a request. It signs a short-lived token containing that workspace ID. Both MCP tools take the workspace only from this signed token; TiDB deployments require a SELECT-only database account. The browser never receives the Gemini key or MCP signing secret.
 
-The metadata returned by MCP is sent to OpenAI to produce the answer. Requests set `store` to `false`; review the OpenAI API data controls before connecting real records. Use synthetic records for demonstrations.
+The metadata returned by MCP is sent to Gemini to produce the answer; review the Google AI Studio data terms before connecting real records. Use synthetic records for demonstrations.
 
 
 ## Suggested Assignment Explanation

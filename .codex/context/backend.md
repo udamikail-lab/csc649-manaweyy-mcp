@@ -27,15 +27,14 @@ File columns include `file_id`, `workspace_id`, `file_name`, `description`, lega
 
 ## `htdocs/backend/api/chatbot.php`
 
-Role: authenticated POST JSON endpoint that validates current workspace membership and bridges to OpenAI Responses API with the Manaweyy remote MCP search/status tools. It reads no file rows directly and makes no database writes. It requires PHP cURL and server environment variables.
+Role: authenticated POST JSON endpoint that validates current workspace membership and bridges to Gemini generateContent API with the Manaweyy remote MCP search/status tools. It reads no file rows directly and makes no database writes. It requires PHP cURL and server environment variables.
 
 | Symbol / phase | Purpose, inputs, effects |
 | --- | --- |
 | Request setup | `require_login()`, `input_json()`, workspace ID and message length checks, then `require_workspace_access()`. |
 | `chatbot_base64url(value)` | Encodes HMAC token parts using URL-safe Base64 without padding. |
 | `create_chatbot_mcp_token(user_id, workspace_id, audience, secret)` | Signs user/workspace/audience/5-minute expiry claims with HMAC-SHA256; secret stays server-side. |
-| `chatbot_response_text(response)` | Extracts final output text from Responses API output blocks. |
-| OpenAI request | Sends bounded chat history and current question; `store=false`, one MCP server, `allowed_tools=['search_file_metadata', 'get_file_status']`, `require_approval='never'`. Both exposed operations are server-enforced read-only lookups. |
+| Gemini request | Sends bounded history with two function declarations; `chatbot_mcp_call()` enforces the allowlist and forwards the signed workspace token. |
 | Response | Returns `{reply}` via `ok()`. Network/provider failures return generic message/status without forwarding provider response body. |
 
 Failure paths: not logged-in (401); workspace denied (403); invalid message/workspace (422); missing environment/cURL (503); network/provider/empty response (502). External effect: HTTPS POST to `api.openai.com/v1/responses`; metadata results returned by MCP enter the model context.
@@ -93,3 +92,5 @@ POST action dispatcher: `borrow` sets borrower/status and logs `Borrow`; `return
 Role: creates `$pdo` for PHP route handlers. Supplied source includes database connection settings directly; do not repeat them in documentation/output or copy them to MCP VM. New MCP connection uses separate environment values and a dedicated SELECT-only account.
 
 Session ownership: `htdocs/backend/helpers/session.php::start_app_session()` is shared by `bootstrap.php`, `workspaces.php`, and `join_requests.php`; when `APP_DB_SESSIONS=1`, it stores sessions in `app_sessions` (migration 003). `login.php` regenerates the session ID. Do not rely on serverless filesystem sessions.
+
+Gemini update: `chatbot.php::chatbot_post_json()` performs JSON POST with bounded timeouts; `chatbot_mcp_call()` invokes only two allowlisted MCP tools with signed workspace token; the main loop forwards Gemini function calls and tool results, up to four rounds. Requires GEMINI_API_KEY, GEMINI_MODEL, MANAWEYY_MCP_URL and MANAWEYY_MCP_SHARED_SECRET. Live verification pending. See mcp.md for ownership and data handling.
