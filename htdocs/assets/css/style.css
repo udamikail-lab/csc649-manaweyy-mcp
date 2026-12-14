@@ -1,0 +1,70 @@
+:root {
+  --primary: #0f766e;
+  --secondary: #6d28d9;
+  --bg: #f8fafc;
+}
+html, body { height: 100%; margin: 0; }
+body { box-sizing: border-box; background: var(--bg); }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+.fade-in { animation: fadeIn .25s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.card-hover { transition: all .2s ease; }
+.card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(15,23,42,.08); }
+.sidebar-link { transition: all .15s ease; }
+.sidebar-link:hover, .sidebar-link.active { background: var(--primary); color: white; }
+.modal-backdrop { background: rgba(0,0,0,.4); backdrop-filter: blur(4px); }
+#qr-reader video { width: 100% !important; border-radius: 8px; }
+#qr-reader { border: none !important; }
+.badge { display:inline-flex; align-items:center; gap:.25rem; padding:.125rem .5rem; border-radius:999px; font-size:.70rem; font-weight:600; }
+.status-Available { background:#d1fae5; color:#047857; }
+.status-Borrowed { background:#fef3c7; color:#b45309; }
+.status-Missing { background:#fee2e2; color:#b91c1c; }
+.role-Owner { background:#ede9fe; color:#6d28d9; }
+.role-Admin { background:#dbeafe; color:#1d4ed8; }
+.role-Staff { background:#f1f5f9; color:#475569; }
+
+/* Floating metadata assistant */
+.manaweyy-chatbot { position:fixed; right:1.25rem; bottom:1.25rem; z-index:45; font-family:'DM Sans',sans-serif; }
+.manaweyy-chat-toggle { min-height:3.25rem; display:flex; align-items:center; gap:.55rem; padding:.75rem 1rem; border:0; border-radius:999px; color:#fff; background:var(--primary); box-shadow:0 10px 28px rgba(15,23,42,.22); font-size:.875rem; font-weight:700; cursor:pointer; transition:background .18s ease, transform .18s ease, box-shadow .18s ease; }
+.manaweyy-chat-toggle:hover { background:#0b625d; transform:translateY(-1px); box-shadow:0 12px 30px rgba(15,23,42,.26); }
+.manaweyy-chat-toggle:focus-visible,.manaweyy-chat-close:focus-visible,.manaweyy-chat-form button:focus-visible { outline:3px solid #a78bfa; outline-offset:3px; }
+.manaweyy-chat-toggle svg { width:1.15rem; height:1.15rem; }
+.manaweyy-chat-panel { position:absolute; right:0; bottom:4.1rem; width:min(23.5rem,calc(100vw - 2.5rem)); height:min(34rem,calc(100dvh - 7rem)); min-height:22rem; display:flex; flex-direction:column; overflow:hidden; border:1px solid #dbe4e8; border-radius:1rem; background:#fff; box-shadow:0 20px 60px rgba(15,23,42,.24); animation:manaweyy-chat-enter .18s ease-out; }
+.manaweyy-chat-panel.hidden { display:none; }
+.manaweyy-chat-header { min-height:4.4rem; display:flex; align-items:center; gap:.75rem; padding:.8rem 1rem; color:#fff; background:var(--primary); }
+.manaweyy-chat-mark { width:2.3rem; height:2.3rem; display:grid; place-items:center; flex:none; border:1px solid rgba(255,255,255,.3); border-radius:.75rem; background:rgba(255,255,255,.14); }
+.manaweyy-chat-mark svg { width:1.15rem; height:1.15rem; }
+.manaweyy-chat-heading { min-width:0; flex:1; }
+.manaweyy-chat-heading h2 { margin:0; font-size:.94rem; font-weight:700; line-height:1.25; }
+.manaweyy-chat-heading p { display:flex; align-items:center; gap:.4rem; margin:.2rem 0 0; color:rgba(255,255,255,.8); font-size:.7rem; }
+.manaweyy-readonly-dot { width:.42rem; height:.42rem; border-radius:50%; background:#86efac; }
+.manaweyy-chat-close { width:2.5rem; height:2.5rem; display:grid; place-items:center; border:0; border-radius:.65rem; color:#fff; background:transparent; cursor:pointer; }
+.manaweyy-chat-close:hover { background:rgba(255,255,255,.15); }
+.manaweyy-chat-close svg { width:1.1rem; height:1.1rem; }
+.manaweyy-chat-messages { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:.75rem; padding:1rem; background:#f8fafc; }
+.manaweyy-chat-message { max-width:90%; padding:.7rem .8rem; border:1px solid #e2e8f0; border-radius:.85rem .85rem .85rem .25rem; background:#fff; color:#334155; font-size:.84rem; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+.manaweyy-chat-message.is-user { align-self:flex-end; border-color:var(--primary); border-radius:.85rem .85rem .25rem .85rem; background:var(--primary); color:#fff; }
+.manaweyy-chat-message.is-pending { color:#64748b; font-style:italic; }
+.manaweyy-chat-form { display:flex; align-items:center; gap:.5rem; padding:.7rem .8rem .4rem; border-top:1px solid #e2e8f0; background:#fff; }
+.manaweyy-chat-form input { min-width:0; height:2.75rem; flex:1; padding:0 .85rem; border:1px solid #cbd5e1; border-radius:.7rem; color:#0f172a; background:#fff; font:inherit; font-size:.84rem; }
+.manaweyy-chat-form input:focus { outline:2px solid var(--primary); outline-offset:1px; border-color:var(--primary); }
+.manaweyy-chat-form button { width:2.75rem; height:2.75rem; flex:none; display:grid; place-items:center; border:0; border-radius:.75rem; color:#fff; background:var(--secondary); cursor:pointer; }
+.manaweyy-chat-form button:hover { background:#5b21b6; }
+.manaweyy-chat-form button:disabled { opacity:.55; cursor:wait; }
+.manaweyy-chat-form button svg { width:1.1rem; height:1.1rem; }
+.manaweyy-chat-note { margin:0; padding:0 .85rem .65rem; color:#94a3b8; background:#fff; text-align:center; font-size:.66rem; }
+@keyframes manaweyy-chat-enter { from { opacity:0; transform:translateY(.4rem); } to { opacity:1; transform:translateY(0); } }
+@media (max-width:480px) {
+  .manaweyy-chatbot { right:.75rem; bottom:.75rem; }
+  .manaweyy-chat-panel { position:fixed; right:.75rem; bottom:4.7rem; width:calc(100vw - 1.5rem); height:min(34rem,calc(100dvh - 6rem)); min-height:min(18rem,calc(100dvh - 7rem)); }
+  .manaweyy-chat-toggle { min-height:3rem; padding:.7rem .9rem; }
+}
+@media (prefers-reduced-motion:reduce) { .manaweyy-chat-toggle,.manaweyy-chat-panel { transition:none; animation:none; } }
+@media print {
+  body * { visibility: hidden; }
+  #modal-content, #modal-content * { visibility: visible; }
+  #modal-content { position: absolute; left: 0; top: 0; box-shadow: none !important; }
+  .no-print { display: none !important; }
+}

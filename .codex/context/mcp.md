@@ -1,0 +1,85 @@
+# MCP and AI Integration Catalogue
+
+Last verified: 2026-12-14. Confidence: HIGH for the two read-only tool definitions and workspace SQL paths; MEDIUM until real deployment values and an external end-to-end call are configured.
+
+## Architecture and security boundary
+
+Browser widget → same-origin PHP session endpoint → OpenAI Responses API → two remote read-only MCP tools → MCP VM → read-only MySQL account. No Chatwoot. The chatbot/MCP never reads physical file bytes or OCR text. Add File camera OCR is browser-local; only user-reviewed metadata is sent to PHP and later searchable by MCP. Metadata and tool results are sent through the OpenAI API to formulate chatbot answers; PHP sets `store=false`.
+
+The PHP route checks current session and workspace membership, then signs `user_id`, `workspace_id`, audience URL and expiry. MCP verifies signature, expiry and audience. Neither MCP tool accepts a workspace argument; both use only `workspace_id` from verified token claims. Use a dedicated MySQL account restricted to SELECT on `files`, `locations` and `users`.
+
+## `mcp_server/main.py`
+
+Role: Streamable HTTP MCP service, expected behind HTTPS reverse proxy on Google Compute Engine. `MCPServer` runs stateless HTTP at `/mcp`. It exposes exactly two annotated read-only tools for a law-firm file workspace.
+
+### `SignedWorkspaceTokenVerifier.verify_token(token)`
+
+Validates PHP's `<base64url(payload)>.<base64url(HMAC-SHA256)>` token using `MANAWEYY_MCP_SHARED_SECRET`. Rejects bad signature, expired/malformed claims, missing positive user/workspace IDs, or audience mismatch. Returns `AccessToken` with `files:read`, `user_id`, `workspace_id`, subject and audience. No network or database effect. Server startup fails if the signing secret is missing.
+
+### `_decode_base64url(value)`
+
+Restores padding and decodes URL-safe token segment. Pure helper.
+
+### `_required_env(name)`
+
+Fetches required runtime setting or raises startup error; does not print values.
+
+### `_authenticated_workspace_id()`
+
+Reads the MCP request's verified `AccessToken` and returns its positive `workspace_id`. Raises when the request lacks a valid token or workspace claim. Called by both MCP tools; the caller cannot pass a workspace ID.
+
+### `_search_files_sync(workspace_id, query, limit)`
+
+Builds a parameterized SELECT across `files`, `locations` (three-level path), and `users`. Matches file name, description, status, recorded location, holder username, new firm matter ID, client reference, court case/docket number, legacy `matter_code`, case title, court, filing date, practice area/case type, document type and tags. Returns new matter fields plus `legacy_matter_code` with location/status/holder. Filters by the workspace ID passed from verified claims; no model/user-supplied workspace parameter. Starts `START TRANSACTION READ ONLY`, fetches at most 25 rows, rolls back read transaction and closes connection. Uses `PyMySQL`, no INSERT/UPDATE/DELETE/DDL.
+
+Data-model limit: MCP can search only values stored in the metadata columns; it cannot inspect captured images, OCR text, physical file contents or unentered metadata.
+
+### `search_file_metadata(query, limit=20)`
+
+MCP tool for broad natural-language file discovery. Validates the verified workspace via `_authenticated_workspace_id()`, bounds the query and returns matching file metadata from `_search_files_sync()`. Read-only and does not accept workspace ID as an argument.
+
+### `_get_file_status_sync(workspace_id, file_reference)`
+
+Runs an exact-reference, parameterized SELECT for QR ID, firm matter ID, client reference, court docket number, legacy matter code or exact file name. Returns matching file identity, current recorded status, location hierarchy and holder for Borrowed records. Filters to the signed workspace, starts a read-only transaction, limits to 10 rows and closes the connection. No write side effects.
+
+### `get_file_status(file_reference)`
+
+MCP tool for retrieving status/location/holder for an identified file. Calls `_authenticated_workspace_id()` and `_get_file_status_sync()`. When a name or identifier is unclear, the chatbot should call `search_file_metadata()` first, then use the exact reference returned. The tool reports last recorded metadata, not physical verification.
+
+### `main()`
+
+Runs `server.run_streamable_http_async()` on configured host/port and `/mcp`, JSON responses, stateless session.
+
+### Server configuration symbols
+
+`auth_settings` configures resource URL, issuer URL, required `files:read` scope and audience validation. `server` registers title, both read-only tools, signed token verifier and workspace/security instructions. These are module-level configuration objects.
+
+## Data flow
+
+```text
+POST htdocs/backend/api/chatbot.php
+→ PHP session + require_workspace_access()
+→ signed token expires in 300 seconds
+→ OpenAI Responses tool server_url + Bearer token
+→ MCP auth verifier
+→ `search_file_metadata(query, limit)` for discovery or `get_file_status(file_reference)` for a specific file
+→ `_authenticated_workspace_id()` reads workspace claim from AccessToken, never tool arguments
+→ `_search_files_sync()` or `_get_file_status_sync()` parameterized SELECT-only transaction
+→ JSON metadata rows → model answer → PHP `{reply}` → textContent bubble
+```
+
+## MCP configuration files
+
+| File | Role |
+| --- | --- |
+| `mcp_server/requirements.txt` | Pins MCP SDK to `>=2.3,<3`, PyMySQL and python-dotenv. |
+| `mcp_server/.env.example` | Names only; actual secrets belong in VM environment outside web root. |
+| `htdocs/.env.example` | Names only for OpenAI API key/model, MCP URL and shared HMAC key in PHP runtime. |
+
+## Data handling
+
+- OpenAI model defaults to `gpt-5.4-mini` in the PHP endpoint; it can be changed using `OPENAI_MODEL`.
+- Remote MCP `allowed_tools` contains only `search_file_metadata` and `get_file_status`; approval is skipped because both tools are read-only and restricted server-side.
+- API key is server-side only. PHP does not log provider response body or token values.
+- Do not use production records until data-handling expectations and OpenAI account controls have been reviewed.
+- External network, keys, database access and GCE hosting are unconfigured in this working copy, so real assistant search is not live until deployment setup is completed.
