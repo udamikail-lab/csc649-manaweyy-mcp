@@ -165,7 +165,8 @@ def _search_files_sync(workspace_id: int, query: str, limit: int) -> list[dict[s
     )
     try:
         with connection.cursor() as cursor:
-            cursor.execute("START TRANSACTION READ ONLY")
+            if os.environ.get("DB_READ_ONLY_TRANSACTION", "1") != "0":
+                cursor.execute("START TRANSACTION READ ONLY")
             cursor.execute(sql, parameters)
             rows = cursor.fetchall()
         connection.rollback()
@@ -222,7 +223,8 @@ def _get_file_status_sync(workspace_id: int, file_reference: str) -> list[dict[s
     )
     try:
         with connection.cursor() as cursor:
-            cursor.execute("START TRANSACTION READ ONLY")
+            if os.environ.get("DB_READ_ONLY_TRANSACTION", "1") != "0":
+                cursor.execute("START TRANSACTION READ ONLY")
             cursor.execute(sql, [workspace_id, *([file_reference] * 6)])
             rows = cursor.fetchall()
         connection.rollback()

@@ -30,7 +30,7 @@ Reads the MCP request's verified `AccessToken` and returns its positive `workspa
 
 ### `_search_files_sync(workspace_id, query, limit)`
 
-Builds a parameterized SELECT across `files`, `locations` (three-level path), and `users`. Matches file name, description, status, recorded location, holder username, new firm matter ID, client reference, court case/docket number, legacy `matter_code`, case title, court, filing date, practice area/case type, document type and tags. Returns new matter fields plus `legacy_matter_code` with location/status/holder. Filters by the workspace ID passed from verified claims; no model/user-supplied workspace parameter. Starts `START TRANSACTION READ ONLY`, fetches at most 25 rows, rolls back read transaction and closes connection. Uses `PyMySQL`, no INSERT/UPDATE/DELETE/DDL.
+Builds a parameterized SELECT across `files`, `locations` (three-level path), and `users`. Matches file name, description, status, recorded location, holder username, new firm matter ID, client reference, court case/docket number, legacy `matter_code`, case title, court, filing date, practice area/case type, document type and tags. Returns new matter fields plus `legacy_matter_code` with location/status/holder. Filters by the workspace ID passed from verified claims; no model/user-supplied workspace parameter. Normally starts `START TRANSACTION READ ONLY` (unless `DB_READ_ONLY_TRANSACTION=0`), fetches at most 25 rows, rolls back read transaction and closes connection. Uses `PyMySQL`, no INSERT/UPDATE/DELETE/DDL.
 
 Data-model limit: MCP can search only values stored in the metadata columns; it cannot inspect captured images, OCR text, physical file contents or unentered metadata.
 
@@ -40,7 +40,7 @@ MCP tool for broad natural-language file discovery. Validates the verified works
 
 ### `_get_file_status_sync(workspace_id, file_reference)`
 
-Runs an exact-reference, parameterized SELECT for QR ID, firm matter ID, client reference, court docket number, legacy matter code or exact file name. Returns matching file identity, current recorded status, location hierarchy and holder for Borrowed records. Filters to the signed workspace, starts a read-only transaction, limits to 10 rows and closes the connection. No write side effects.
+Runs an exact-reference, parameterized SELECT for QR ID, firm matter ID, client reference, court docket number, legacy matter code or exact file name. Returns matching file identity, current recorded status, location hierarchy and holder for Borrowed records. Filters to the signed workspace, normally starts a read-only transaction (unless `DB_READ_ONLY_TRANSACTION=0`), limits to 10 rows and closes the connection. No write side effects.
 
 ### `get_file_status(file_reference)`
 
@@ -87,3 +87,5 @@ POST htdocs/backend/api/chatbot.php
 ## Vercel MCP entrypoint
 
 `mcp_server/api/index.py` exports `app` from `server.streamable_http_app()` using JSON and stateless HTTP at `/mcp`; `mcp_server/vercel.json` forwards requests to it when `mcp_server/` is the separate project root. Vercel hosting is not yet verified. The existing `main()` still runs the standalone VM service. `main.py::_database_tls()` returns an SSL context with hostname/certificate verification when `DB_SSL_CA` is set, otherwise None; both `_search_files_sync()` and `_get_file_status_sync()` pass it to PyMySQL. Keep the MCP database account SELECT-only. Local ASGI checks: unauthenticated tool listing returned 401; a signed test token returned the two tool definitions. No live database tool call has been verified.
+
+TiDB Starter rejects `START TRANSACTION READ ONLY` as a noop (observed in SQL Editor). Set `DB_READ_ONLY_TRANSACTION=0` only with a dedicated account restricted by database grants to SELECT on the three required tables. Queries remain SELECT-only and workspace-scoped. No such account has yet been configured or tested for this deployment.
