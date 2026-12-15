@@ -72,10 +72,11 @@ function chatbot_post_json(string $url, array $body, array $headers, int $timeou
         CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
     $raw = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    $curl_error = curl_errno($ch);
     $decoded = is_string($raw) ? json_decode($raw, true) : null;
     if ($status < 200 || $status >= 300 || !is_array($decoded)) {
-        throw new RuntimeException('Assistant service request failed');
+        $service = parse_url($url, PHP_URL_HOST) === 'generativelanguage.googleapis.com' ? 'Gemini' : 'MCP';
+        throw new RuntimeException($service . ' request failed (HTTP ' . $status . ', cURL ' . $curl_error . ')');
     }
     return $decoded;
 }

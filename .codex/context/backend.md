@@ -34,6 +34,7 @@ Role: authenticated POST JSON endpoint that validates current workspace membersh
 | Request setup | `require_login()`, `input_json()`, workspace ID and message length checks, then `require_workspace_access()`. |
 | `chatbot_base64url(value)` | Encodes HMAC token parts using URL-safe Base64 without padding. |
 | `create_chatbot_mcp_token(user_id, workspace_id, audience, secret)` | Signs user/workspace/audience/5-minute expiry claims with HMAC-SHA256; secret stays server-side. |
+| `chatbot_post_json(url, body, headers, timeout)` | POST JSON to Gemini/MCP. Returns decoded response; failure logs service name, HTTP status and cURL error number only. PHP 8.5 avoids deprecated `curl_close()`. No secret values or provider response bodies are logged. |
 | Gemini request | Sends bounded history with two function declarations; `chatbot_mcp_call()` enforces the allowlist and forwards the signed workspace token. |
 | Response | Returns `{reply}` via `ok()`. Network/provider failures return generic message/status without forwarding provider response body. |
 
