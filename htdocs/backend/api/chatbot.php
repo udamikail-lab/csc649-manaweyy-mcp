@@ -76,7 +76,7 @@ function chatbot_post_json(string $url, array $body, array $headers, int $timeou
     $decoded = is_string($raw) ? json_decode($raw, true) : null;
     if ($status < 200 || $status >= 300 || !is_array($decoded)) {
         $service = parse_url($url, PHP_URL_HOST) === 'generativelanguage.googleapis.com' ? 'Gemini' : 'MCP';
-        throw new RuntimeException($service . ' request failed (HTTP ' . $status . ', cURL ' . $curl_error . ')');
+        throw new RuntimeException($service . ' request failed (HTTP ' . $status . ', cURL ' . $curl_error . ')', $status);
     }
     return $decoded;
 }
@@ -121,7 +121,16 @@ try {
     for ($round = 0; $round < 4; $round++) {
         $body = ['systemInstruction' => ['parts' => [['text' => $instructions]]],
             'contents' => $contents, 'tools' => $tools];
-        $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 45);
+        try {
+            $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 45);
+        } catch (RuntimeException $provider_error) {
+            if (!in_array($provider_error->getCode(), [429, 500, 502, 503, 504], true) || $model === 'gemini-flash-lite-latest') {
+                throw $provider_error;
+            }
+            $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent';
+            $model = 'gemini-flash-lite-latest';
+            $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 45);
+        }
         $content = $response['candidates'][0]['content'] ?? null;
         if (!is_array($content) || empty($content['parts'])) throw new RuntimeException('Empty AI response');
         $calls = [];
