@@ -49,7 +49,7 @@ Browser bridge called by `app.js`. Shows the widget only when a user and workspa
 
 ## `htdocs/assets/js/app.js`
 
-Role: legacy single-page application state and render/controller code. `state` owns logged-in user, workspace, role, selected page, current page records, QR scan state and return flow state. Separate module-level `documentCameraStream` and `documentOcrWorker` own the Add File OCR camera/worker lifecycle. API wrappers are global lexical objects from `api.js`.
+Role: legacy single-page application state and render/controller code. `state` owns logged-in user, workspace, role, selected page, current page records, QR scan state and return flow state. The module-level `documentOcrWorker` owns the Add File OCR worker lifecycle. API wrappers are global lexical objects from `api.js`.
 
 ### Core shared values
 
@@ -103,14 +103,12 @@ Role: legacy single-page application state and render/controller code. `state` o
 | `filterFiles()` | Filters visible file cards by name, description, firm matter/client references, court docket number, case metadata, status and location. |
 | `fileMetadataFields(prefix, file)` | Builds the editable firm matter ID, synthetic client reference, court case number, matter title, court, case filing date, case type, document type and tags fields for Add/Edit File. |
 | `fileMetadataFormValues(prefix)` | Reads the nine law-firm metadata fields for the existing `FileAPI` create/update calls. |
-| `fileMetadataScanPanel()` | Renders the system-camera and photo-picker inputs, optional full-viewport live preview dialog and separate OCR feedback/review section. |
-| `startDocumentCamera()` / `stopDocumentCamera(hidePanel)` | Open/close the native camera dialog and manage the separate document stream. Cancel invalidates pending permission requests. stopCameraStreamOnly() releases tracks and clears the preview after errors. |
+| `fileMetadataScanPanel()` | Renders the system-camera and photo-picker inputs and separate OCR feedback/review section. |
 | `loadTesseractLibrary()` | Loads the Tesseract.js CDN script only when the user captures a document; no image/text is passed to the script request. |
-| `captureDocumentAndSuggestMetadata(prefix)` | Captures a live preview frame, closes the dialog and releases the camera, then passes its canvas to processDocumentCanvas(). Image remains local. |
 | `openNativeDocumentCamera()` | Opens the image input with capture=environment from the Scan page button. The browser/OS selects the camera or picker. |
 | `readDocumentPhoto(input, prefix)` | Decodes a captured or selected photo locally, scales its longest edge to at most 3600 pixels and releases its object URL. Handles decode failure and stale jobs. |
 | `beginDocumentOcr()` | Shows feedback, invalidates earlier OCR/AI jobs and returns the current status and generation. |
-| `processDocumentCanvas(canvas, prefix, job)` | Runs local Tesseract for either photo or live frame and sends recognized text to applyDocumentMetadata(). Tests: tests/camera_flow.test.cjs. |
+| `processDocumentCanvas(canvas, prefix, job)` | Runs local Tesseract for a selected photo and sends recognized text to applyDocumentMetadata(). Tests: tests/camera_flow.test.cjs. |
 | `applyDocumentMetadata(rawText, prefix)` | Sends OCR text to MetadataAPI.suggest() for DeepSeek extraction. Fills empty or previously AI-filled fields, clearing obsolete suggestions and preserving manual edits. Tests: tests/metadata_suggestions.test.cjs. Guards stale workspace/modal responses; reports errors for retry. |
 | `MetadataAPI.suggest(workspace_id, text)` | POSTs recognized text to the authenticated extraction endpoint. |
 | `stopDocumentOcrWorker()` | Terminates and clears the local OCR worker when modals are opened/closed. |
@@ -156,7 +154,7 @@ Role: legacy single-page application state and render/controller code. `state` o
 
 ### Global effects and dependencies
 
-`app.js` reads/writes `state`, DOM, browser camera and API wrappers. File actions call `FileAPI`, locations call `LocationAPI`, movement/history call `MovementAPI`, workspace/auth/admin views call their matching API objects. `init()` is the app entry point. Document OCR is a separate camera stream from `html5-qrcode`; `closeModal()` and `openModal()` stop its stream and terminate its worker. Chat widget visibility remains delegated to `syncChatbotContext()`; do not infer workspace access from DOM alone.
+`app.js` reads/writes `state`, DOM, browser camera and API wrappers. File actions call `FileAPI`, locations call `LocationAPI`, movement/history call `MovementAPI`, workspace/auth/admin views call their matching API objects. `init()` is the app entry point. Document photos use native image inputs. `closeModal()` and `openModal()` terminate the OCR worker. QR scanning uses `html5-qrcode` separately. Chat widget visibility remains delegated to `syncChatbotContext()`; do not infer workspace access from DOM alone.
 
 ## Assistant result navigation (2026-12-16)
 
@@ -164,9 +162,9 @@ Role: legacy single-page application state and render/controller code. `state` o
 
 `window.openAssistantFile(fileId, workspaceId)` in `htdocs/assets/js/app.js` verifies active workspace, reloads files and locations, verifies the file still belongs to the selected workspace, then opens the existing `openFileInfo()` modal. Also called by file-name buttons in `renderHistoryTable()`. A workspace switch or missing file prevents navigation. Effects: authenticated network reads and modal UI only. Styles belong to `htdocs/assets/css/style.css` `.manaweyy-chat-*`. Exact answer-to-record matching can omit shortened or paraphrased names; it never creates links from guessed identifiers.
 
-### Full-screen document camera
+### System camera and photos
 
-Styles in htdocs/assets/css/style.css under .document-camera size the native dialog to the viewport, account for safe areas and preserve the full video frame with object-fit: contain. Cancel or Escape releases the stream and returns to the unchanged Add File form. Live preview Snap closes the dialog before OCR starts; feedback and editable recognized text appear in the form. Scan page requests the system camera through an image input with capture=environment. Some browsers show a picker instead. Choose photo supports existing images. Tests in tests/camera_flow.test.cjs simulate capture, cancellation, denied permission and photo scaling. Physical camera behavior requires device verification.
+Scan page requests the system camera through an image input with capture=environment. Some browsers show a picker instead. Choose photo accepts existing images. Tests in tests/camera_flow.test.cjs cover photo scaling and cancellation. Physical camera behavior requires device verification.
 
 ### OCR review flow
 

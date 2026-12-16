@@ -16,9 +16,7 @@ const state = {
   html5QrCode: null
 };
 
-let documentCameraStream = null;
 let documentOcrWorker = null;
-let documentCameraRequestId = 0;
 let documentOcrGeneration = 0;
 let tesseractLoadPromise = null;
 
@@ -1122,13 +1120,6 @@ function fileMetadataFormValues(prefix) {
   return values;
 }
 
-function stopDocumentCamera() {
-  documentCameraRequestId++;
-  stopCameraStreamOnly();
-  const dialog = document.getElementById('af-camera-panel');
-  if (dialog?.open) dialog.close();
-}
-
 function stopDocumentOcrWorker() {
   documentOcrGeneration++;
   if (!documentOcrWorker) return;
@@ -1155,57 +1146,6 @@ function loadTesseractLibrary() {
   });
 
   return tesseractLoadPromise;
-}
-
-async function startDocumentCamera() {
-  const dialog = document.getElementById('af-camera-panel');
-  const video = document.getElementById('af-camera-video');
-  const status = document.getElementById('af-camera-status');
-  const captureButton = document.getElementById('af-capture-document');
-  if (!dialog || !video || !status || !captureButton) return;
-
-  stopDocumentCamera();
-  if (!dialog.open) dialog.showModal();
-  status.textContent = 'Connecting to the camera...';
-  if (!navigator.mediaDevices?.getUserMedia) {
-    status.textContent = 'Camera access needs HTTPS or localhost in a supported browser.';
-    return;
-  }
-
-  const requestId = ++documentCameraRequestId;
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } }, audio: false
-    });
-    if (requestId !== documentCameraRequestId || !dialog.open || !document.body.contains(video)) {
-      stream.getTracks().forEach(track => track.stop());
-      return;
-    }
-    documentCameraStream = stream;
-    video.srcObject = stream;
-    await video.play();
-    if (requestId !== documentCameraRequestId || !dialog.open) return;
-    captureButton.disabled = false;
-    status.textContent = 'Fit the page in the camera view, then tap Snap.';
-  } catch (error) {
-    if (requestId !== documentCameraRequestId || !dialog.open) return;
-    stopCameraStreamOnly();
-    const denied = error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError';
-    status.textContent = denied
-      ? 'Camera permission was denied. Allow camera access in browser settings, then retry.'
-      : 'Could not open the camera. Check that a camera is connected and retry.';
-  }
-}
-
-function stopCameraStreamOnly() {
-  if (documentCameraStream) {
-    documentCameraStream.getTracks().forEach(track => track.stop());
-    documentCameraStream = null;
-  }
-  const video = document.getElementById('af-camera-video');
-  if (video) video.srcObject = null;
-  const button = document.getElementById('af-capture-document');
-  if (button) button.disabled = true;
 }
 
 function openNativeDocumentCamera() {
@@ -1257,20 +1197,6 @@ async function readDocumentPhoto(input, prefix = 'af') {
   } finally {
     URL.revokeObjectURL(url);
   }
-}
-
-async function captureDocumentAndSuggestMetadata(prefix = 'af') {
-  const video = document.getElementById('af-camera-video');
-  const status = document.getElementById('af-ocr-status');
-  if (!video?.videoWidth || !documentCameraStream || !status) return;
-  const canvas = document.createElement('canvas');
-  const scale = Math.min(2, 2000 / video.videoWidth);
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
-  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-  stopDocumentCamera();
-  const job = beginDocumentOcr();
-  if (job) await processDocumentCanvas(canvas, prefix, job);
 }
 
 async function processDocumentCanvas(canvas, prefix, job) {
@@ -1388,25 +1314,6 @@ function fileMetadataScanPanel() {
       onchange="readDocumentPhoto(this, 'af')">
     <input type="file" id="af-photo-picker" accept="image/*" class="hidden"
       onchange="readDocumentPhoto(this, 'af')">
-    <dialog id="af-camera-panel" class="document-camera" aria-labelledby="af-camera-title"
-      oncancel="event.preventDefault(); stopDocumentCamera()">
-      <div class="document-camera__header">
-        <h3 id="af-camera-title">Scan document</h3>
-        <button type="button" onclick="stopDocumentCamera()">Cancel</button>
-      </div>
-      <div class="document-camera__view">
-        <video id="af-camera-video" autoplay muted playsinline aria-label="Document camera preview"></video>
-      </div>
-      <div class="document-camera__controls">
-        <p id="af-camera-status" role="status" aria-live="polite"></p>
-        <p class="document-camera__notice">The image stays in this browser. Recognized text is sent to DeepSeek for metadata suggestions.</p>
-        <div class="document-camera__buttons">
-          <button type="button" onclick="startDocumentCamera()">Retry camera</button>
-          <button type="button" id="af-capture-document" class="document-camera__snap"
-            onclick="captureDocumentAndSuggestMetadata('af')" disabled>Snap</button>
-        </div>
-      </div>
-    </dialog>
     <section id="af-scan-feedback" class="hidden border border-slate-200 rounded-xl p-3 bg-slate-50">
       <p id="af-ocr-status" class="min-h-5 text-xs text-slate-600" role="status" aria-live="polite"></p>
       <div id="af-ocr-review" class="hidden mt-3">
@@ -1440,8 +1347,6 @@ async function openAddFileModal() {
       <div class="flex flex-wrap gap-2 mb-2">
         <button type="button" onclick="document.getElementById('af-photo-picker').click()"
           class="min-h-[44px] px-3 rounded-lg border border-slate-200 bg-white text-sm hover:bg-slate-50">Choose photo</button>
-        <button type="button" onclick="startDocumentCamera()"
-          class="min-h-[44px] px-3 rounded-lg border border-slate-200 bg-white text-sm hover:bg-slate-50">Live preview</button>
       </div>
       <p class="mb-3 text-xs text-slate-600">The photo stays in this browser. Recognized text is sent to DeepSeek.</p>
       ${fileMetadataScanPanel()}
@@ -3371,7 +3276,6 @@ function showQrModal(title, qrText, hint) {
 }
 
 function openModal(html, options = {}) {
-  stopDocumentCamera();
   stopDocumentOcrWorker();
 
   const container = document.getElementById('modal-container');
@@ -3401,7 +3305,6 @@ function openModal(html, options = {}) {
 }
 
 function closeModal() {
-  stopDocumentCamera();
   stopDocumentOcrWorker();
 
   document.getElementById('modal-container').classList.add('hidden');
