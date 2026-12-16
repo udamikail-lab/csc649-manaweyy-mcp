@@ -36,7 +36,7 @@ Manaweyy DOC is a PHP/MySQL physical-file tracker with a JavaScript single-page 
 | Browse files / search visible list | `renderFiles()`, `filterFiles()`; `FileAPI.list()`; `GET htdocs/backend/api/files.php` |
 | Create/edit/delete file | `addFile()`, `updateFile()`, `confirmDeleteFile()`; `POST/PUT/DELETE htdocs/backend/api/files.php` |
 | Capture document text and suggest law-firm metadata | `openNativeDocumentCamera()`, `readDocumentPhoto()`, `processDocumentCanvas()`, `applyDocumentMetadata()` in `htdocs/assets/js/app.js` |
-| Search law-firm file metadata in chatbot | `search_file_metadata()`, `_search_files_sync()`, `get_file_status()` and `_get_file_status_sync()` in `mcp_server/main.py`; migrations `database/migrations/001_add_case_metadata.sql` and `002_add_law_firm_references.sql` |
+| Search law-firm file metadata in chatbot | `search_file_metadata()`, `_search_files_sync()`, `court_search_conditions()`, `get_file_status()` and `_get_file_status_sync()` in `mcp_server/main.py`; migrations `database/migrations/001_add_case_metadata.sql` and `002_add_law_firm_references.sql` |
 | Borrow / return / mark missing | `quickBorrowFile()`, `quickReturnFile()`, `confirmReturnFile()` and scan handlers; `POST htdocs/backend/api/file_actions.php` |
 | Browse/edit locations | `renderLocations()`, `addLocation()`, `updateLocation()`, `confirmDeleteLocation()`; `htdocs/backend/api/locations.php` |
 | View movement history | `renderHistory()`, `openFileHistory()`; `htdocs/backend/api/movements.php` |
@@ -59,7 +59,7 @@ chatbot.js sendMessage()
 → SignedWorkspaceTokenVerifier.verify_token()
 → _authenticated_workspace_id() reads workspace_id from verified token claims
 → search_file_metadata() runs _search_files_sync() or get_file_status() runs _get_file_status_sync()
-→ parameterized read-only metadata query
+→ parameterized read-only metadata query, with court scope restricted to court_name
 → assistant reply rendered as textContent in chatbot.js
 ```
 
@@ -114,8 +114,12 @@ app.js scan/quick action → FileAPI.action()
 | `require_workspace_access()` | function | `htdocs/backend/helpers/bootstrap.php` | backend.md |
 | `create_chatbot_mcp_token()` | function | `htdocs/backend/api/chatbot.php` | backend.md / mcp.md |
 | `chatbot_response_text()` | function | `htdocs/backend/api/chatbot.php` | backend.md |
-| `SignedWorkspaceTokenVerifier.verify_token()` | method | `mcp_server/main.py` | mcp.md |
+| `SignedWorkspaceTokenVerifier.verify_token()` | method | `mcp_server/court_search.py` | Court-name query normalization and parameterized conditions | mcp.md |
+| `tests/test_court_search.py` | Court search alias and arbitrary-place tests | mcp.md |
+| `mcp_server/main.py` | mcp.md |
 | `_authenticated_workspace_id()` | function | `mcp_server/main.py` | mcp.md |
+| `court_search_conditions()` | function | `mcp_server/court_search.py` | mcp.md |
+| `court_search_groups()` | function | `mcp_server/court_search.py` | mcp.md |
 | `_search_files_sync()` | function | `mcp_server/main.py` | mcp.md |
 | `_get_file_status_sync()` | function | `mcp_server/main.py` | mcp.md |
 | `search_file_metadata()` | MCP tool | `mcp_server/main.py` | mcp.md |

@@ -21,6 +21,7 @@ from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
+from court_search import court_search_conditions
 
 load_dotenv()
 
@@ -95,30 +96,36 @@ def _search_files_sync(workspace_id: int, query: str, limit: int, scope: str = "
         "status", "current", "borrowed", "am", "need", "work", "working", "currently", "should",
         "help", "recommend", "recommended", "recommendation", "suggest", "suitable", "review",
     }
-    terms = [term for term in re.findall(r"[\w-]{2,}", query, flags=re.UNICODE) if term.casefold() not in stop_words]
-    terms = list(dict.fromkeys(terms))[:8]
-    if not terms:
-        return []
+    if scope == "court":
+        term_groups, court_parameters = court_search_conditions(query)
+        if not term_groups:
+            return []
+        parameters: list[Any] = [workspace_id, *court_parameters]
+    else:
+        terms = [term for term in re.findall(r"[\w-]{2,}", query, flags=re.UNICODE) if term.casefold() not in stop_words]
+        terms = list(dict.fromkeys(terms))[:8]
+        if not terms:
+            return []
 
-    match_fields = [
-        "f.file_name", "f.description", "f.status", "l.location_name", "p.location_name",
-        "g.location_name", "u.username", "f.firm_matter_id", "f.matter_code", "f.client_reference", "f.court_case_number",
-        "f.case_name", "f.court_name",
-        "f.filing_date", "f.nature_of_suit", "f.document_type", "f.tags",
-    ]
-    if scope == "case_type":
-        match_fields = ["f.nature_of_suit"]
-    elif scope != "all":
-        raise ValueError("Unsupported search scope")
-    term_groups: list[str] = []
-    parameters: list[Any] = [workspace_id]
-    for term in terms:
-        if scope == "case_type" and term.casefold() in ("disability", "disabilities"):
-            term = "disabilit"
-        escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        pattern = f"%{escaped.lower()}%"
-        term_groups.append("(" + " OR ".join(f"LOWER({field}) LIKE %s" for field in match_fields) + ")")
-        parameters.extend([pattern] * len(match_fields))
+        match_fields = [
+            "f.file_name", "f.description", "f.status", "l.location_name", "p.location_name",
+            "g.location_name", "u.username", "f.firm_matter_id", "f.matter_code", "f.client_reference", "f.court_case_number",
+            "f.case_name", "f.court_name",
+            "f.filing_date", "f.nature_of_suit", "f.document_type", "f.tags",
+        ]
+        if scope == "case_type":
+            match_fields = ["f.nature_of_suit"]
+        elif scope != "all":
+            raise ValueError("Unsupported search scope")
+        term_groups: list[str] = []
+        parameters: list[Any] = [workspace_id]
+        for term in terms:
+            if scope == "case_type" and term.casefold() in ("disability", "disabilities"):
+                term = "disabilit"
+            escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = f"%{escaped.lower()}%"
+            term_groups.append("(" + " OR ".join(f"LOWER({field}) LIKE %s" for field in match_fields) + ")")
+            parameters.extend([pattern] * len(match_fields))
 
     sql = f"""
         SELECT
@@ -276,6 +283,7 @@ server = MCPServer(
         "firm matter ID, client reference, court case or docket number, legacy matter code if present, matter title, court/tribunal, case filing date, "
         "practice area/case type, document type, tags, status, recorded location, "
         "and borrower username. Returns matching metadata with recorded location and holder. "
+        "Use scope court for any court or tribunal name/place, and case_type for practice categories. "
         "Read-only; never returns physical file contents."
     ),
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
@@ -287,7 +295,7 @@ async def search_file_metadata(query: str, limit: int = 20, scope: str = "all") 
     if not cleaned_query:
         return "[]"
 
-    if scope not in ("all", "case_type"):
+    if scope not in ("all", "case_type", "court"):
         raise ValueError("Unsupported search scope")
     rows = await anyio.to_thread.run_sync(_search_files_sync, workspace_id, cleaned_query, limit, scope)
     return json.dumps(rows, ensure_ascii=False, default=str)
