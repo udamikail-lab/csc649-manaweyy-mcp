@@ -2887,7 +2887,9 @@ function renderHistoryTable() {
                     </td>
 
                     <td class="px-4 py-3 font-medium">
-                      ${esc(m.file_name)}
+                      <button type="button" onclick="openAssistantFile(${Number(m.file_id)}, ${Number(state.workspace.workspace_id)})" class="text-left text-teal-700 hover:text-teal-900 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 rounded">
+                        ${esc(m.file_name)}
+                      </button>
                     </td>
 
                     <td class="px-4 py-3 text-slate-500">

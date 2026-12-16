@@ -140,7 +140,7 @@ Role: legacy single-page application state and render/controller code. `state` o
 | --- | --- |
 | `renderHistory()` / `historySortHeader(field, label)` | Render sortable movement history. |
 | `sortHistory(field)` / `getMovementSortValue(m, field)` / `getSortedMovements()` | Select and order the movement rows. |
-| `renderHistoryTable()` | Render sorted rows. |
+| `renderHistoryTable()` | Render sorted movement rows; each file name invokes `openAssistantFile(fileId, workspaceId)` to reload the current workspace files and open the existing `openFileInfo()` modal. |
 | `renderUsers()` / `getBorrowedFilesByUser(userId)` / `openUserBorrowedItems(userId)` | Render workspace members and their borrowed files. |
 | `confirmPromoteUser(userId)` / `confirmDismissAdmin(userId)` / `changeUserRole(userId, role)` / `removeUser(userId)` | Confirm and submit member role/removal actions. |
 | `renderJoinRequests()` / `decideJoin(requestId, decision)` | Render and decide join requests. |
@@ -158,4 +158,4 @@ Role: legacy single-page application state and render/controller code. `state` o
 
 `mentionedFiles(reply, files)` in `htdocs/assets/js/chatbot.js` matches unique firm matter IDs, docket numbers or exact file names in assistant text against the current workspace file list. Duplicate references and unrecognized AI text do not become links. `renderMessages()` displays verified matches as keyboard-accessible file buttons with recorded location, status and borrower; the original answer remains in a collapsible explanation. Button text uses DOM `textContent`. `sendMessage()` loads the workspace list after an answer, retains plain text on failure and guards workspace changes.
 
-`window.openAssistantFile(fileId, workspaceId)` in `htdocs/assets/js/app.js` verifies active workspace, reloads files and locations, verifies the file still belongs to the selected workspace, then opens the existing `openFileInfo()` modal. A workspace switch or missing file prevents navigation. Effects: authenticated network reads and modal UI only. Styles belong to `htdocs/assets/css/style.css` `.manaweyy-chat-*`. Exact answer-to-record matching can omit shortened or paraphrased names; it never creates links from guessed identifiers.
+`window.openAssistantFile(fileId, workspaceId)` in `htdocs/assets/js/app.js` verifies active workspace, reloads files and locations, verifies the file still belongs to the selected workspace, then opens the existing `openFileInfo()` modal. Also called by file-name buttons in `renderHistoryTable()`. A workspace switch or missing file prevents navigation. Effects: authenticated network reads and modal UI only. Styles belong to `htdocs/assets/css/style.css` `.manaweyy-chat-*`. Exact answer-to-record matching can omit shortened or paraphrased names; it never creates links from guessed identifiers.
