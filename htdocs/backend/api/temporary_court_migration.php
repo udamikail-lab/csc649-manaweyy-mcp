@@ -34,12 +34,17 @@ try {
                 || mb_strlen($row['court_name']) > 180) fail('Invalid court', 422);
         }
         $pdo->beginTransaction();
-        $insert = $pdo->prepare('INSERT INTO courts (court_id, court_name) VALUES (?, ?) ON DUPLICATE KEY UPDATE court_id = court_id');
-        $check = $pdo->prepare('SELECT court_name FROM courts WHERE court_id = ?');
+        $values = implode(',', array_fill(0, count($rows), '(?, ?)'));
+        $params = [];
+        foreach ($rows as $row) { $params[] = $row['court_id']; $params[] = $row['court_name']; }
+        $insert = $pdo->prepare("INSERT INTO courts (court_id, court_name) VALUES $values ON DUPLICATE KEY UPDATE court_id = court_id");
+        $insert->execute($params);
+        $ids = array_column($rows, 'court_id');
+        $check = $pdo->prepare('SELECT court_id, court_name FROM courts WHERE court_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+        $check->execute($ids);
+        $stored = $check->fetchAll(PDO::FETCH_KEY_PAIR);
         foreach ($rows as $row) {
-            $insert->execute([$row['court_id'], $row['court_name']]);
-            $check->execute([$row['court_id']]);
-            if ($check->fetchColumn() !== $row['court_name']) throw new RuntimeException('Court name conflict');
+            if (($stored[$row['court_id']] ?? null) !== $row['court_name']) throw new RuntimeException('Court name conflict');
         }
         $pdo->commit();
         ok(['checked' => count($rows)]);
@@ -51,14 +56,22 @@ try {
                 || !preg_match('/^[a-z0-9_-]{1,32}$/D', $row['court_id'] ?? '')) fail('Invalid file link', 422);
         }
         $pdo->beginTransaction();
-        $update = $pdo->prepare("UPDATE files SET court_id = ?, updated_at = NOW()
-            WHERE workspace_id = ? AND file_id = ? AND firm_matter_id = ?
-              AND court_id IS NULL AND (court_name IS NULL OR TRIM(court_name) = '')");
-        $updated = 0;
+        $cases = []; $checks = []; $params = [];
         foreach ($rows as $row) {
-            $update->execute([$row['court_id'], $workspace_id, (int)$row['file_id'], $row['firm_matter_id']]);
-            $updated += $update->rowCount();
+            $cases[] = 'WHEN ? THEN ?';
+            $params[] = (int)$row['file_id']; $params[] = $row['court_id'];
         }
+        $params[] = $workspace_id;
+        foreach ($rows as $row) {
+            $checks[] = '(file_id = ? AND firm_matter_id = ?)';
+            $params[] = (int)$row['file_id']; $params[] = $row['firm_matter_id'];
+        }
+        $sql = 'UPDATE files SET court_id = CASE file_id ' . implode(' ', $cases) . ' ELSE court_id END, updated_at = NOW()'
+            . " WHERE workspace_id = ? AND court_id IS NULL AND (court_name IS NULL OR TRIM(court_name) = '') AND ("
+            . implode(' OR ', $checks) . ')';
+        $update = $pdo->prepare($sql);
+        $update->execute($params);
+        $updated = $update->rowCount();
         $pdo->commit();
         ok(['updated' => $updated, 'skipped' => count($rows) - $updated]);
     }
