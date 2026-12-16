@@ -122,14 +122,14 @@ try {
         $body = ['systemInstruction' => ['parts' => [['text' => $instructions]]],
             'contents' => $contents, 'tools' => $tools];
         try {
-            $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 45);
+            $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 20);
         } catch (RuntimeException $provider_error) {
-            if (!in_array($provider_error->getCode(), [429, 500, 502, 503, 504], true) || $model === 'gemini-flash-lite-latest') {
+            if (!in_array($provider_error->getCode(), [0, 429, 500, 502, 503, 504], true) || $model === 'gemini-flash-lite-latest') {
                 throw $provider_error;
             }
             $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent';
             $model = 'gemini-flash-lite-latest';
-            $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 45);
+            $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 20);
         }
         $content = $response['candidates'][0]['content'] ?? null;
         if (!is_array($content) || empty($content['parts'])) throw new RuntimeException('Empty AI response');
