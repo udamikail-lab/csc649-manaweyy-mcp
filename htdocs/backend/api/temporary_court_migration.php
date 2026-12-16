@@ -25,6 +25,20 @@ try {
         if (!$constraint) $pdo->exec($statements[2]);
         ok(['schema_ready' => true]);
     }
+    if ($action === 'inspect_access') {
+        $result = [];
+        foreach (["CURRENT_USER", "'mcp_reader'@'%'", "'manaweyy_readonly'@'%'"] as $account) {
+            try {
+                $grants = $pdo->query("SHOW GRANTS FOR $account")->fetchAll(PDO::FETCH_COLUMN);
+                $joined = implode("\n", $grants);
+                $result[$account] = ['visible' => true, 'grant_option' => str_contains($joined, 'GRANT OPTION'),
+                    'all_privileges' => str_contains($joined, 'ALL PRIVILEGES'), 'courts_mentioned' => str_contains($joined, 'courts')];
+            } catch (PDOException $e) {
+                $result[$account] = ['visible' => false, 'driver_code' => $e->errorInfo[1] ?? null];
+            }
+        }
+        ok($result);
+    }
     if ($action === 'grant_reader') {
         $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
         if (!is_string($database) || !preg_match('/^[a-zA-Z0-9_]+$/D', $database)) fail('Invalid database', 500);
@@ -86,5 +100,5 @@ try {
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Court migration failed: ' . get_class($e) . ' ' . $e->getCode());
-    fail('Court migration failed', 500, ['code' => (string)$e->getCode()]);
+    fail('Court migration failed', 500, ['code' => (string)$e->getCode(), 'driver_code' => $e instanceof PDOException ? ($e->errorInfo[1] ?? null) : null]);
 }
