@@ -1231,7 +1231,21 @@ function parseOcrDate(value) {
 }
 
 function extractDocumentMetadata(rawText) {
-  const text = rawText.replace(/\r/g, '');
+  let text = rawText.replace(/\r/g, '');
+  text = text.replace(/\b(case|client|court|filing|practice|document|matter)(name|reference|number|date|area|type|title)\b/gi, '$1 $2');
+  const inputLines = text.split('\n').map(line => line.trim()).filter(Boolean);
+  const labelOnly = /^(?:case name|case caption|matter title|(?:firm |internal )?(?:matter|file)\s*(?:no\.?|number|id|reference|ref)|client\s*(?:reference|ref|code|id)|(?:court\s+)?(?:case|docket|proceeding)\s*(?:no\.?|number|#)|court|tribunal|filing date|date filed|practice area|case type|document type|tags)\s*[:#-]$/i;
+  for (let i = 0; i < inputLines.length;) {
+    let end = i;
+    while (end < inputLines.length && labelOnly.test(inputLines[end])) end++;
+    const count = end - i;
+    if (count > 1 && end + count <= inputLines.length && inputLines.slice(end, end + count).every(line => !labelOnly.test(line))) {
+      for (let j = 0; j < count; j++) inputLines[i + j] += ' ' + inputLines[end + j];
+      inputLines.splice(end, count);
+      i += count;
+    } else i = Math.max(i + 1, end);
+  }
+  text = inputLines.join('\n');
   const lines = text.split('\n').map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const labelled = pattern => (text.match(pattern)?.[1] || '').trim().replace(/\s{2,}/g, ' ');
   const asReference = value => value.match(/^[A-Z0-9][A-Z0-9:._/-]{1,59}/i)?.[0] || '';
@@ -1262,7 +1276,8 @@ function extractDocumentMetadata(rawText) {
     ['Notice', /\bnotice\b/i],
     ['Complaint', /\bcomplaint\b/i]
   ];
-  const documentType = documentTypes.find(([, pattern]) => pattern.test(text))?.[0] || '';
+  const explicitDocumentType = labelled(/^\s*document\s*type\s*[:#-]\s*([^\n]{2,100})/im);
+  const documentType = explicitDocumentType || documentTypes.find(([, pattern]) => pattern.test(text))?.[0] || '';
   const tags = [...new Set([documentType, natureOfSuit].filter(Boolean))].join(', ');
 
   return {
@@ -1289,7 +1304,7 @@ async function captureDocumentAndSuggestMetadata(prefix = 'af') {
   }
 
   const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 2000 / video.videoWidth);
+  const scale = Math.min(2, 2000 / video.videoWidth);
   canvas.width = Math.round(video.videoWidth * scale);
   canvas.height = Math.round(video.videoHeight * scale);
   canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -1328,41 +1343,44 @@ async function captureDocumentAndSuggestMetadata(prefix = 'af') {
       return;
     }
 
-    const metadata = extractDocumentMetadata(recognizedText);
-    const nameInput = document.getElementById(`${prefix}-name`);
-    if (nameInput && !nameInput.value.trim()) {
-      const baseName = [metadata.firm_matter_id || metadata.court_case_number || metadata.case_name, metadata.document_type].filter(Boolean).join('_');
-      nameInput.value = baseName.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 190);
+    const review = document.getElementById('af-ocr-review');
+    const recognizedInput = document.getElementById('af-ocr-text');
+    if (review && recognizedInput) {
+      recognizedInput.value = recognizedText;
+      review.classList.remove('hidden');
     }
-
-    const valueInputs = {
-      firm_matter_id: 'firm-matter-id',
-      client_reference: 'client-reference',
-      court_case_number: 'court-case-number',
-      case_name: 'case-name',
-      court_name: 'court-name',
-      filing_date: 'filing-date',
-      nature_of_suit: 'nature-of-suit',
-      document_type: 'document-type',
-      tags: 'tags'
-    };
-    let filled = 0;
-    for (const [key, suffix] of Object.entries(valueInputs)) {
-      const input = document.getElementById(`${prefix}-${suffix}`);
-      if (input && metadata[key] && !input.value.trim()) {
-        input.value = metadata[key];
-        filled++;
-      }
-    }
-
-    status.textContent = filled
-      ? `${filled} metadata suggestion${filled === 1 ? '' : 's'} added. Review and correct them before saving.`
-      : 'Text was read, but no supported fields were identified. Fill the metadata fields manually.';
+    applyDocumentMetadata(recognizedText, prefix);
   } catch (error) {
     status.textContent = error.message || 'Could not read text from this image.';
   } finally {
     captureButton.disabled = !documentCameraStream;
   }
+}
+
+function applyDocumentMetadata(rawText, prefix = 'af') {
+  const status = document.getElementById('af-ocr-status');
+  const metadata = extractDocumentMetadata(rawText);
+  const nameInput = document.getElementById(`${prefix}-name`);
+  if (nameInput && !nameInput.value.trim()) {
+    const baseName = [metadata.firm_matter_id || metadata.court_case_number || metadata.case_name, metadata.document_type].filter(Boolean).join('_');
+    nameInput.value = baseName.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 190);
+  }
+  const valueInputs = {
+    firm_matter_id: 'firm-matter-id', client_reference: 'client-reference',
+    court_case_number: 'court-case-number', case_name: 'case-name', court_name: 'court-name',
+    filing_date: 'filing-date', nature_of_suit: 'nature-of-suit', document_type: 'document-type', tags: 'tags'
+  };
+  let filled = 0;
+  let identified = 0;
+  for (const [key, suffix] of Object.entries(valueInputs)) {
+    const input = document.getElementById(`${prefix}-${suffix}`);
+    if (metadata[key]) identified++;
+    if (input && metadata[key] && !input.value.trim()) { input.value = metadata[key]; filled++; }
+  }
+  if (status) status.textContent = filled
+    ? `${filled} metadata suggestion${filled === 1 ? '' : 's'} added. Review and correct them before saving.`
+    : identified ? 'Fields were identified, but existing values were kept. Review the form.'
+      : 'No supported fields found. Review the recognized text below, correct it and try again.';
 }
 
 function fileMetadataScanPanel() {
@@ -1375,6 +1393,11 @@ function fileMetadataScanPanel() {
         <button type="button" onclick="stopDocumentCamera(true)" class="min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white text-sm hover:bg-slate-100">Close camera</button>
       </div>
       <p id="af-ocr-status" class="mt-2 min-h-5 text-xs text-slate-600" role="status" aria-live="polite">Camera images and recognized text stay in this browser and are not saved.</p>
+      <div id="af-ocr-review" class="hidden mt-3">
+        <label for="af-ocr-text" class="block text-xs font-medium text-slate-700 mb-1">Recognized text (review and correct if needed)</label>
+        <textarea id="af-ocr-text" rows="6" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-200"></textarea>
+        <button type="button" onclick="applyDocumentMetadata(document.getElementById('af-ocr-text').value, 'af')" class="mt-2 min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-100">Use corrected text</button>
+      </div>
     </section>`;
 }
 
