@@ -114,12 +114,10 @@ app.js scan/quick action → FileAPI.action()
 | `fileMetadataFields()` | function | `htdocs/assets/js/app.js` | frontend.md |
 | `loadTesseractLibrary()` | function | `htdocs/assets/js/app.js` | frontend.md |
 | `require_workspace_access()` | function | `htdocs/backend/helpers/court_search.php` | Recognize simple court searches and format recorded matches | backend.md |
-| `tests/court_chatbot_test.php` | Court chatbot routing and reply tests | backend.md |
 | `htdocs/backend/helpers/bootstrap.php` | backend.md |
 | `create_chatbot_mcp_token()` | function | `htdocs/backend/api/chatbot.php` | backend.md / mcp.md |
 | `chatbot_response_text()` | function | `htdocs/backend/api/chatbot.php` | backend.md |
 | `SignedWorkspaceTokenVerifier.verify_token()` | method | `mcp_server/court_search.py` | Court-name query normalization and parameterized conditions | mcp.md |
-| `tests/test_court_search.py` | Court search alias and arbitrary-place tests | mcp.md |
 | `mcp_server/main.py` | mcp.md |
 | `_authenticated_workspace_id()` | function | `mcp_server/main.py` | mcp.md |
 | `chatbot_court_query()` | function | `htdocs/backend/helpers/court_search.php` | backend.md |
@@ -136,8 +134,6 @@ app.js scan/quick action → FileAPI.action()
 
 | File | Responsibility | Detailed context |
 | --- | --- | --- |
-| `tests/camera_flow.test.cjs` | Native photo scaling and cancellation tests | frontend.md |
-| `tests/metadata_suggestions.test.cjs` | Node tests for AI suggestions, manual edits, workspace changes and failures | frontend.md, backend.md |
 | `htdocs/index.php` | App shell, widget DOM, script/style loading | frontend.md |
 | `htdocs/assets/css/style.css` | Existing styles and assistant widget/mobile states | frontend.md |
 | `htdocs/assets/js/api.js` | Same-origin JSON fetch and API objects | frontend.md |

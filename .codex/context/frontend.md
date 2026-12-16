@@ -108,8 +108,8 @@ Role: legacy single-page application state and render/controller code. `state` o
 | `openNativeDocumentCamera()` | Opens the image input with capture=environment from the Scan page button. The browser/OS selects the camera or picker. |
 | `readDocumentPhoto(input, prefix)` | Decodes a captured or selected photo locally, scales its longest edge to at most 3600 pixels and releases its object URL. Handles decode failure and stale jobs. |
 | `beginDocumentOcr()` | Shows feedback, invalidates earlier OCR/AI jobs and returns the current status and generation. |
-| `processDocumentCanvas(canvas, prefix, job)` | Runs local Tesseract for a selected photo and sends recognized text to applyDocumentMetadata(). Tests: tests/camera_flow.test.cjs. |
-| `applyDocumentMetadata(rawText, prefix)` | Sends OCR text to MetadataAPI.suggest() for DeepSeek extraction. Fills empty or previously AI-filled fields, clearing obsolete suggestions and preserving manual edits. Tests: tests/metadata_suggestions.test.cjs. Guards stale workspace/modal responses; reports errors for retry. |
+| `processDocumentCanvas(canvas, prefix, job)` | Runs local Tesseract for a selected photo and sends recognized text to applyDocumentMetadata(). |
+| `applyDocumentMetadata(rawText, prefix)` | Sends OCR text to MetadataAPI.suggest() for DeepSeek extraction. Fills empty or previously AI-filled fields, clearing obsolete suggestions and preserving manual edits. Guards stale workspace/modal responses; reports errors for retry. |
 | `MetadataAPI.suggest(workspace_id, text)` | POSTs recognized text to the authenticated extraction endpoint. |
 | `stopDocumentOcrWorker()` | Terminates and clears the local OCR worker when modals are opened/closed. |
 | `openAddFileModal()` / `addFile()` | Render form and create a file record. |
@@ -164,7 +164,7 @@ Role: legacy single-page application state and render/controller code. `state` o
 
 ### System camera and photos
 
-Scan page requests the system camera through an image input with capture=environment. Some browsers show a picker instead. Choose photo accepts existing images. Tests in tests/camera_flow.test.cjs cover photo scaling and cancellation. Physical camera behavior requires device verification.
+Scan page requests the system camera through an image input with capture=environment. Some browsers show a picker instead. Choose photo accepts existing images. Physical camera behavior requires device verification.
 
 ### OCR review flow
 
