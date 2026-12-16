@@ -147,6 +147,7 @@ function chatbot_deepseek_answer(string $key, string $instructions, array $histo
 
 $history = $data['history'] ?? [];
 if ($deepseek_key !== '') {
+    header('X-Manaweyy-AI-Provider: DeepSeek');
     try {
         $reply = chatbot_deepseek_answer($deepseek_key, $instructions, is_array($history) ? $history : [], $message, $mcp_url, $mcp_token);
         ok(['reply' => $reply], 'Assistant reply ready');

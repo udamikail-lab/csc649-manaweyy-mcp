@@ -123,7 +123,7 @@ Runtime repair: live Gemini 503 errors reached the user when the fallback model 
 
 ## DeepSeek provider (2026-12-16)
 
-`htdocs/backend/api/chatbot.php` selects DeepSeek when `DEEPSEEK_API_KEY` is set; otherwise the existing Gemini path remains active. The server-side key is never sent to the browser. Provider availability, account balance, and production configuration must be verified separately.
+`htdocs/backend/api/chatbot.php` selects DeepSeek when `DEEPSEEK_API_KEY` is set; otherwise the existing Gemini path remains active. The server-side key is never sent to the browser. The DeepSeek route adds the `X-Manaweyy-AI-Provider: DeepSeek` response header to verify the active provider without exposing the key. Provider availability and account balance must be verified separately.
 
 ### `chatbot_deepseek_answer()`
 
