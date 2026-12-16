@@ -35,7 +35,7 @@ Manaweyy DOC is a PHP/MySQL physical-file tracker with a JavaScript single-page 
 | Select workspace and enforce membership | `loadWorkspacesAndRender()`, `selectWorkspace()`; `WorkspaceAPI`; `require_workspace_access()` |
 | Browse files / search visible list | `renderFiles()`, `filterFiles()`; `FileAPI.list()`; `GET htdocs/backend/api/files.php` |
 | Create/edit/delete file | `addFile()`, `updateFile()`, `confirmDeleteFile()`; `POST/PUT/DELETE htdocs/backend/api/files.php` |
-| Capture document text and suggest law-firm metadata | `startDocumentCamera()`, `captureDocumentAndSuggestMetadata()`, `applyDocumentMetadata()`, `loadTesseractLibrary()` in `htdocs/assets/js/app.js` |
+| Capture document text and suggest law-firm metadata | `openNativeDocumentCamera()`, `readDocumentPhoto()`, `processDocumentCanvas()`, `applyDocumentMetadata()`, `startDocumentCamera()` in `htdocs/assets/js/app.js` |
 | Search law-firm file metadata in chatbot | `search_file_metadata()`, `_search_files_sync()`, `get_file_status()` and `_get_file_status_sync()` in `mcp_server/main.py`; migrations `database/migrations/001_add_case_metadata.sql` and `002_add_law_firm_references.sql` |
 | Borrow / return / mark missing | `quickBorrowFile()`, `quickReturnFile()`, `confirmReturnFile()` and scan handlers; `POST htdocs/backend/api/file_actions.php` |
 | Browse/edit locations | `renderLocations()`, `addLocation()`, `updateLocation()`, `confirmDeleteLocation()`; `htdocs/backend/api/locations.php` |
@@ -66,8 +66,9 @@ chatbot.js sendMessage()
 ```text
 Document metadata suggestion
 openAddFileModal()
-→ startDocumentCamera()
-→ captureDocumentAndSuggestMetadata()
+→ openNativeDocumentCamera() → system camera or browser image picker
+→ readDocumentPhoto() → processDocumentCanvas()
+Alternative: startDocumentCamera() → captureDocumentAndSuggestMetadata() → processDocumentCanvas()
 → Tesseract.js browser worker on an in-memory canvas
 → applyDocumentMetadata() → MetadataAPI.suggest() → POST backend/api/extract_metadata.php → DeepSeek
 → user reviews/edits suggestions
@@ -104,6 +105,9 @@ app.js scan/quick action → FileAPI.action()
 | `ManaweyyChatbot.setContext()` | browser API | `htdocs/assets/js/chatbot.js` | frontend.md |
 | `sendMessage()` | function | `htdocs/assets/js/chatbot.js` | frontend.md |
 | `ChatbotAPI.ask()` | browser API | `htdocs/assets/js/api.js` | frontend.md |
+| `openNativeDocumentCamera()` | function | `htdocs/assets/js/app.js` | frontend.md |
+| `readDocumentPhoto()` | function | `htdocs/assets/js/app.js` | frontend.md |
+| `processDocumentCanvas()` | function | `htdocs/assets/js/app.js` | frontend.md |
 | `captureDocumentAndSuggestMetadata()` | function | `htdocs/assets/js/app.js` | frontend.md |
 | `applyDocumentMetadata()` | function | `htdocs/assets/js/app.js` | frontend.md |
 | `MetadataAPI.suggest()` | API wrapper | `htdocs/assets/js/api.js` | frontend.md |

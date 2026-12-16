@@ -103,10 +103,14 @@ Role: legacy single-page application state and render/controller code. `state` o
 | `filterFiles()` | Filters visible file cards by name, description, firm matter/client references, court docket number, case metadata, status and location. |
 | `fileMetadataFields(prefix, file)` | Builds the editable firm matter ID, synthetic client reference, court case number, matter title, court, case filing date, case type, document type and tags fields for Add/Edit File. |
 | `fileMetadataFormValues(prefix)` | Reads the nine law-firm metadata fields for the existing `FileAPI` create/update calls. |
-| `fileMetadataScanPanel()` | Renders the full-viewport native camera dialog plus the separate hidden OCR feedback/review section in Add File. |
+| `fileMetadataScanPanel()` | Renders the system-camera and photo-picker inputs, optional full-viewport live preview dialog and separate OCR feedback/review section. |
 | `startDocumentCamera()` / `stopDocumentCamera(hidePanel)` | Open/close the native camera dialog and manage the separate document stream. Cancel invalidates pending permission requests. stopCameraStreamOnly() releases tracks and clears the preview after errors. |
 | `loadTesseractLibrary()` | Loads the Tesseract.js CDN script only when the user captures a document; no image/text is passed to the script request. |
-| `captureDocumentAndSuggestMetadata(prefix)` | Captures one frame, closes the dialog and releases the camera immediately, then runs local Tesseract and calls applyDocumentMetadata() in the original form. A new capture invalidates older OCR/AI responses. Image remains local. Tests: tests/camera_flow.test.cjs. |
+| `captureDocumentAndSuggestMetadata(prefix)` | Captures a live preview frame, closes the dialog and releases the camera, then passes its canvas to processDocumentCanvas(). Image remains local. |
+| `openNativeDocumentCamera()` | Opens the image input with capture=environment from the Scan page button. The browser/OS selects the camera or picker. |
+| `readDocumentPhoto(input, prefix)` | Decodes a captured or selected photo locally, scales its longest edge to at most 3600 pixels and releases its object URL. Handles decode failure and stale jobs. |
+| `beginDocumentOcr()` | Shows feedback, invalidates earlier OCR/AI jobs and returns the current status and generation. |
+| `processDocumentCanvas(canvas, prefix, job)` | Runs local Tesseract for either photo or live frame and sends recognized text to applyDocumentMetadata(). Tests: tests/camera_flow.test.cjs. |
 | `applyDocumentMetadata(rawText, prefix)` | Sends OCR text to MetadataAPI.suggest() for DeepSeek extraction. Fills empty or previously AI-filled fields, clearing obsolete suggestions and preserving manual edits. Tests: tests/metadata_suggestions.test.cjs. Guards stale workspace/modal responses; reports errors for retry. |
 | `MetadataAPI.suggest(workspace_id, text)` | POSTs recognized text to the authenticated extraction endpoint. |
 | `stopDocumentOcrWorker()` | Terminates and clears the local OCR worker when modals are opened/closed. |
@@ -162,7 +166,7 @@ Role: legacy single-page application state and render/controller code. `state` o
 
 ### Full-screen document camera
 
-Styles in htdocs/assets/css/style.css under .document-camera size the native dialog to the viewport, account for safe areas and preserve the full video frame with object-fit: contain. Cancel or Escape releases the stream and returns to the unchanged Add File form. Snap closes the dialog before OCR starts; feedback and editable recognized text appear in the form. Tests in tests/camera_flow.test.cjs simulate capture, cancellation and denied permission. Physical camera behavior requires device verification.
+Styles in htdocs/assets/css/style.css under .document-camera size the native dialog to the viewport, account for safe areas and preserve the full video frame with object-fit: contain. Cancel or Escape releases the stream and returns to the unchanged Add File form. Live preview Snap closes the dialog before OCR starts; feedback and editable recognized text appear in the form. Scan page requests the system camera through an image input with capture=environment. Some browsers show a picker instead. Choose photo supports existing images. Tests in tests/camera_flow.test.cjs simulate capture, cancellation, denied permission and photo scaling. Physical camera behavior requires device verification.
 
 ### OCR review flow
 

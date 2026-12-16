@@ -1208,28 +1208,73 @@ function stopCameraStreamOnly() {
   if (button) button.disabled = true;
 }
 
+function openNativeDocumentCamera() {
+  document.getElementById('af-native-camera')?.click();
+}
+
+function beginDocumentOcr() {
+  const status = document.getElementById('af-ocr-status');
+  if (!status) return null;
+  document.getElementById('af-scan-feedback')?.classList.remove('hidden');
+  document.getElementById('af-ocr-review')?.classList.add('hidden');
+  status.dataset.requestId = String(Number(status.dataset.requestId || 0) + 1);
+  const applyButton = document.getElementById('af-apply-ocr');
+  if (applyButton) applyButton.disabled = false;
+  stopDocumentOcrWorker();
+  return { status, generation: documentOcrGeneration };
+}
+
+async function readDocumentPhoto(input, prefix = 'af') {
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  const job = beginDocumentOcr();
+  if (!job) return;
+  job.status.textContent = 'Opening the full-resolution photo...';
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('Could not open this image. Try a JPEG or PNG photo.'));
+      image.src = url;
+    });
+    if (job.generation !== documentOcrGeneration || !document.body.contains(job.status)) return;
+    const scale = Math.min(1, 3600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not prepare the photo for text recognition.');
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    await processDocumentCanvas(canvas, prefix, job);
+  } catch (error) {
+    if (job.generation === documentOcrGeneration && document.body.contains(job.status)) {
+      job.status.textContent = error.message || 'Could not read this photo.';
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 async function captureDocumentAndSuggestMetadata(prefix = 'af') {
   const video = document.getElementById('af-camera-video');
   const status = document.getElementById('af-ocr-status');
-  const captureButton = document.getElementById('af-capture-document');
-
-  if (!video?.videoWidth || !documentCameraStream || !status || !captureButton) {
-    if (status) status.textContent = 'Start the camera before capturing a page.';
-    return;
-  }
-
+  if (!video?.videoWidth || !documentCameraStream || !status) return;
   const canvas = document.createElement('canvas');
   const scale = Math.min(2, 2000 / video.videoWidth);
   canvas.width = Math.round(video.videoWidth * scale);
   canvas.height = Math.round(video.videoHeight * scale);
   canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
   stopDocumentCamera();
-  document.getElementById('af-scan-feedback')?.classList.remove('hidden');
-  document.getElementById('af-ocr-review')?.classList.add('hidden');
-  status.dataset.requestId = String(Number(status.dataset.requestId || 0) + 1);
-  stopDocumentOcrWorker();
-  const ocrGeneration = documentOcrGeneration;
+  const job = beginDocumentOcr();
+  if (job) await processDocumentCanvas(canvas, prefix, job);
+}
 
+async function processDocumentCanvas(canvas, prefix, job) {
+  const { status, generation: ocrGeneration } = job;
   try {
     status.textContent = 'Loading local text recognition…';
     await loadTesseractLibrary();
@@ -1339,6 +1384,10 @@ async function applyDocumentMetadata(rawText, prefix = 'af') {
 
 function fileMetadataScanPanel() {
   return `
+    <input type="file" id="af-native-camera" accept="image/*" capture="environment" class="hidden"
+      onchange="readDocumentPhoto(this, 'af')">
+    <input type="file" id="af-photo-picker" accept="image/*" class="hidden"
+      onchange="readDocumentPhoto(this, 'af')">
     <dialog id="af-camera-panel" class="document-camera" aria-labelledby="af-camera-title"
       oncancel="event.preventDefault(); stopDocumentCamera()">
       <div class="document-camera__header">
@@ -1383,11 +1432,18 @@ async function openAddFileModal() {
           <h3 class="text-lg font-bold">Add New File</h3>
           <p class="text-xs text-slate-500 mt-1">Record firm references, court details and the physical file location.</p>
         </div>
-        <button type="button" onclick="startDocumentCamera()" class="min-h-[44px] px-3 rounded-lg border border-slate-200 bg-white text-sm font-medium hover:bg-slate-50 flex items-center gap-2">
+        <button type="button" onclick="openNativeDocumentCamera()" class="min-h-[44px] px-3 rounded-lg border border-slate-200 bg-white text-sm font-medium hover:bg-slate-50 flex items-center gap-2">
           <i data-lucide="camera" class="w-4 h-4"></i> Scan page
         </button>
       </div>
 
+      <div class="flex flex-wrap gap-2 mb-2">
+        <button type="button" onclick="document.getElementById('af-photo-picker').click()"
+          class="min-h-[44px] px-3 rounded-lg border border-slate-200 bg-white text-sm hover:bg-slate-50">Choose photo</button>
+        <button type="button" onclick="startDocumentCamera()"
+          class="min-h-[44px] px-3 rounded-lg border border-slate-200 bg-white text-sm hover:bg-slate-50">Live preview</button>
+      </div>
+      <p class="mb-3 text-xs text-slate-600">The photo stays in this browser. Recognized text is sent to DeepSeek.</p>
       ${fileMetadataScanPanel()}
 
       <form class="space-y-3" onsubmit="return false;">

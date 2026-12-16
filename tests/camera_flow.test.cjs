@@ -67,3 +67,45 @@ test('permission denial stays in camera view with a useful error', async () => {
   assert.equal(app.dialog.open, true);
   assert.equal(app.button.disabled, true);
 });
+
+
+test('native photo keeps high resolution within the canvas limit and releases its URL', async () => {
+  let canvas, revoked, processed;
+  const status = { textContent: '', dataset: {} };
+  const elements = {
+    'af-ocr-status': status,
+    'af-scan-feedback': { classList: { remove() {} } },
+    'af-ocr-review': { classList: { add() {} } }
+  };
+  class Photo {
+    constructor() { this.naturalWidth = 4032; this.naturalHeight = 3024; }
+    set src(value) { queueMicrotask(() => this.onload()); }
+  }
+  const context = vm.createContext({
+    document: {
+      getElementById: id => elements[id], body: { contains: () => true },
+      createElement: () => (canvas = { getContext: () => ({ fillRect() {}, drawImage() {} }) })
+    },
+    Image: Photo,
+    URL: { createObjectURL: () => 'blob:photo', revokeObjectURL: url => { revoked = url; } },
+    stopDocumentOcrWorker() { context.advanceGeneration(); },
+    processDocumentCanvas: async (image, prefix, job) => { processed = { image, prefix, job }; }
+  });
+  vm.runInContext('let documentOcrGeneration = 0; function advanceGeneration() { documentOcrGeneration++; }\n' +
+    part('function openNativeDocumentCamera()', 'async function captureDocumentAndSuggestMetadata('), context);
+  const input = { files: [{}], value: 'photo.jpg' };
+  await context.readDocumentPhoto(input);
+  assert.equal(input.value, '');
+  assert.equal(canvas.width, 3600);
+  assert.equal(canvas.height, 2700);
+  assert.equal(processed.prefix, 'af');
+  assert.equal(revoked, 'blob:photo');
+});
+
+test('canceling the native picker leaves the form alone', async () => {
+  const context = vm.createContext({});
+  vm.runInContext(part('function openNativeDocumentCamera()', 'async function captureDocumentAndSuggestMetadata('), context);
+  const input = { files: [], value: '' };
+  await context.readDocumentPhoto(input);
+  assert.equal(input.value, '');
+});
