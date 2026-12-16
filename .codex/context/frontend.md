@@ -4,7 +4,7 @@ Last verified: 2026-12-14. Confidence: HIGH for shell, API wrapper, assistant an
 
 ## `htdocs/index.php`
 
-Role: single PHP-rendered HTML shell. It creates sidebar, main content, modal and toast containers, then loads `api.js`, `chatbot.js`, and `app.js` in that order. The assistant DOM (`#manaweyy-chatbot`, `#manaweyy-chat-panel`, `#manaweyy-chat-messages`, `#manaweyy-chat-form`, `#manaweyy-chat-toggle`) lives outside the app's scrolling main content so it can float above pages. Lucide icons/Tailwind/QR libraries and Tesseract.js OCR are CDN dependencies. Tesseract processes captured canvas frames in a browser worker; the app does not send the frame or OCR text to PHP/OpenAI and does not persist either.
+Role: single PHP-rendered HTML shell. It creates sidebar, main content, modal and toast containers, then loads `api.js`, `chatbot.js`, and `app.js` in that order. The assistant DOM (`#manaweyy-chatbot`, `#manaweyy-chat-panel`, `#manaweyy-chat-messages`, `#manaweyy-chat-form`, `#manaweyy-chat-toggle`) lives outside the app's scrolling main content so it can float above pages. Lucide icons/Tailwind/QR libraries and Tesseract.js OCR are CDN dependencies. Tesseract processes captured canvas frames in a browser worker; the frame stays local and recognized text is sent to DeepSeek for suggestions. Neither is saved by the app.
 
 ## `htdocs/assets/css/style.css`
 
@@ -106,9 +106,9 @@ Role: legacy single-page application state and render/controller code. `state` o
 | `fileMetadataScanPanel()` | Returns the hidden camera preview, capture/stop controls and privacy/status text for Add File. |
 | `startDocumentCamera()` / `stopDocumentCamera(hidePanel)` | Request and stop the separate document camera stream; do not call the QR scanner. |
 | `loadTesseractLibrary()` | Loads the Tesseract.js CDN script only when the user captures a document; no image/text is passed to the script request. |
-| `captureDocumentAndSuggestMetadata(prefix)` | Captures one video frame to an in-memory canvas, runs Tesseract locally, recognizes an in-memory frame locally with Tesseract; displays recognized text for user review in the Add File modal and calls applyDocumentMetadata(). No network request contains image/text; closing the modal removes the review text. |
-| `extractDocumentMetadata(rawText)` | Rule-based parser for firm/client references, court docket, case title, court, date, practice area and document type. Normalizes some joined labels and pairs consecutive standalone labels with a following value column; explicit document type is preserved. Docket numbers never populate the internal firm matter ID. Returns suggestions only; OCR errors require user review. |
-| `parseOcrDate(value)` | Converts OCR date text into validated `YYYY-MM-DD` for the date input; returns empty string when uncertain. |
+| `captureDocumentAndSuggestMetadata(prefix)` | Captures one video frame, runs Tesseract locally, displays recognized text and calls applyDocumentMetadata(). Image remains local. |
+| `applyDocumentMetadata(rawText, prefix)` | Sends OCR text to MetadataAPI.suggest() for DeepSeek extraction. Fills empty or previously AI-filled fields, clearing obsolete suggestions and preserving manual edits. Tests: tests/metadata_suggestions.test.cjs. Guards stale workspace/modal responses; reports errors for retry. |
+| `MetadataAPI.suggest(workspace_id, text)` | POSTs recognized text to the authenticated extraction endpoint. |
 | `stopDocumentOcrWorker()` | Terminates and clears the local OCR worker when modals are opened/closed. |
 | `openAddFileModal()` / `addFile()` | Render form and create a file record. |
 | `openEditFileModal(fileId)` / `updateFile(fileId)` | Render and submit edits for the nine searchable law-firm/court metadata fields. |
@@ -160,6 +160,6 @@ Role: legacy single-page application state and render/controller code. `state` o
 
 `window.openAssistantFile(fileId, workspaceId)` in `htdocs/assets/js/app.js` verifies active workspace, reloads files and locations, verifies the file still belongs to the selected workspace, then opens the existing `openFileInfo()` modal. Also called by file-name buttons in `renderHistoryTable()`. A workspace switch or missing file prevents navigation. Effects: authenticated network reads and modal UI only. Styles belong to `htdocs/assets/css/style.css` `.manaweyy-chat-*`. Exact answer-to-record matching can omit shortened or paraphrased names; it never creates links from guessed identifiers.
 
-### `applyDocumentMetadata(rawText, prefix)`
+### OCR review flow
 
-Parses captured or user-corrected OCR text, fills only blank Add File fields, and reports whether suggestions were added or existing values retained. Called by `captureDocumentAndSuggestMetadata()` and the Use corrected text button. Reads/writes form DOM only; no network. The text review field exists in `fileMetadataScanPanel()` and disappears on modal close. Validation: PDF text and separate-label-column parser checks, plus rendered PDF OCR from RapidOCR (not the browser Tesseract camera path).
+The recognized-text editor sends corrected text to the same AI endpoint on request. The captured image never leaves the browser. OCR text is sent to DeepSeek, and the app does not persist it. Suggested fields are saved only on the normal Add File submission. Review AI output before saving. A failed request leaves the form and recognized text available for retry.

@@ -21,7 +21,7 @@ Last verified: 2026-12-14. Confidence: HIGH for paths and documented settings.
 
 ## Runtime settings
 
-PHP runtime assistant settings: `GEMINI_API_KEY`, `GEMINI_MODEL`, `MANAWEYY_MCP_URL`, `MANAWEYY_MCP_SHARED_SECRET`.
+PHP runtime assistant settings: `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `MANAWEYY_MCP_URL`, `MANAWEYY_MCP_SHARED_SECRET`.
 
 PHP database template settings: `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`. These are consumed by `htdocs/backend/config/db.php.example` after it is copied to the ignored `db.php`.
 
@@ -29,7 +29,7 @@ MCP VM: `MCP_HOST`, `MCP_PORT`, `MCP_SERVER_URL`, `MCP_AUTH_ISSUER_URL`, `MANAWE
 
 Secret values are never stored in index or examples. The PHP and MCP shared-secret values must match; MCP URL/audience values must match the same public URL ending `/mcp`.
 
-Browser OCR dependency: `app.js::loadTesseractLibrary()` loads Tesseract.js 5 from jsDelivr only when the user captures a page. Its worker/core and English trained data are fetched from the configured CDN on first use and cached by the library. The captured image is passed to the browser worker only; the application sends neither image nor OCR text to PHP, Gemini or MCP.
+Browser OCR dependency: `app.js::loadTesseractLibrary()` loads Tesseract.js 5 from jsDelivr only when the user captures a page. Its worker/core and English trained data are fetched from the configured CDN on first use and cached by the library. The image is passed to the browser worker only. Recognized text is sent to the authenticated PHP extraction route and DeepSeek; the app does not persist the image or raw text.
 
 ## Local application runtime
 

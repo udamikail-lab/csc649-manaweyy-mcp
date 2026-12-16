@@ -16,7 +16,7 @@ Manaweyy DOC is a PHP/MySQL physical-file tracker with a JavaScript single-page 
 ## Source of Truth and Ownership
 
 - File metadata, status and borrower: MySQL `files` row; the existing PHP file and action routes own writes.
-- Search metadata suggested from a camera image: law-firm matter and document fields on the `files` row, including firm matter ID, synthetic client reference and separate court docket number; browser OCR only proposes values, user review precedes the PHP write.
+- Search metadata suggested from a camera image: law-firm matter and document fields on the `files` row, including firm matter ID, synthetic client reference and separate court docket number; browser OCR and DeepSeek propose values, with user review before the PHP write.
 - Recorded storage hierarchy: MySQL `locations` rows (`parent_location_id`); `locations.php` owns writes.
 - Movement history: MySQL `movements`; `file_actions.php` and `files.php` create records.
 - Current login: PHP session `$_SESSION['user_id']`.
@@ -35,7 +35,7 @@ Manaweyy DOC is a PHP/MySQL physical-file tracker with a JavaScript single-page 
 | Select workspace and enforce membership | `loadWorkspacesAndRender()`, `selectWorkspace()`; `WorkspaceAPI`; `require_workspace_access()` |
 | Browse files / search visible list | `renderFiles()`, `filterFiles()`; `FileAPI.list()`; `GET htdocs/backend/api/files.php` |
 | Create/edit/delete file | `addFile()`, `updateFile()`, `confirmDeleteFile()`; `POST/PUT/DELETE htdocs/backend/api/files.php` |
-| Capture document text and suggest law-firm metadata | `startDocumentCamera()`, `captureDocumentAndSuggestMetadata()`, `extractDocumentMetadata()`, `loadTesseractLibrary()` in `htdocs/assets/js/app.js` |
+| Capture document text and suggest law-firm metadata | `startDocumentCamera()`, `captureDocumentAndSuggestMetadata()`, `applyDocumentMetadata()`, `loadTesseractLibrary()` in `htdocs/assets/js/app.js` |
 | Search law-firm file metadata in chatbot | `search_file_metadata()`, `_search_files_sync()`, `get_file_status()` and `_get_file_status_sync()` in `mcp_server/main.py`; migrations `database/migrations/001_add_case_metadata.sql` and `002_add_law_firm_references.sql` |
 | Borrow / return / mark missing | `quickBorrowFile()`, `quickReturnFile()`, `confirmReturnFile()` and scan handlers; `POST htdocs/backend/api/file_actions.php` |
 | Browse/edit locations | `renderLocations()`, `addLocation()`, `updateLocation()`, `confirmDeleteLocation()`; `htdocs/backend/api/locations.php` |
@@ -69,13 +69,13 @@ openAddFileModal()
 → startDocumentCamera()
 → captureDocumentAndSuggestMetadata()
 → Tesseract.js browser worker on an in-memory canvas
-→ extractDocumentMetadata()
+→ applyDocumentMetadata() → MetadataAPI.suggest() → POST backend/api/extract_metadata.php → DeepSeek
 → user reviews/edits suggestions
 → addFile() → FileAPI.create() → POST backend/api/files.php
 → files row plus normal QR/Create movement
 ```
 
-The camera/OCR chain does not send the captured frame or raw text to PHP, Gemini or MCP. Searchable metadata saved by the user is available to the read-only MCP query.
+The captured frame stays in the browser. Recognized text is sent to the authenticated PHP extraction endpoint and DeepSeek; the app does not persist it. Searchable metadata saved by the user is available to the read-only MCP query.
 
 ```text
 Login/workspace state
@@ -105,7 +105,8 @@ app.js scan/quick action → FileAPI.action()
 | `sendMessage()` | function | `htdocs/assets/js/chatbot.js` | frontend.md |
 | `ChatbotAPI.ask()` | browser API | `htdocs/assets/js/api.js` | frontend.md |
 | `captureDocumentAndSuggestMetadata()` | function | `htdocs/assets/js/app.js` | frontend.md |
-| `extractDocumentMetadata()` | function | `htdocs/assets/js/app.js` | frontend.md |
+| `applyDocumentMetadata()` | function | `htdocs/assets/js/app.js` | frontend.md |
+| `MetadataAPI.suggest()` | API wrapper | `htdocs/assets/js/api.js` | frontend.md |
 | `fileMetadataFields()` | function | `htdocs/assets/js/app.js` | frontend.md |
 | `loadTesseractLibrary()` | function | `htdocs/assets/js/app.js` | frontend.md |
 | `require_workspace_access()` | function | `htdocs/backend/helpers/bootstrap.php` | backend.md |
@@ -122,6 +123,7 @@ app.js scan/quick action → FileAPI.action()
 
 | File | Responsibility | Detailed context |
 | --- | --- | --- |
+| `tests/metadata_suggestions.test.cjs` | Node tests for AI suggestions, manual edits, workspace changes and failures | frontend.md, backend.md |
 | `htdocs/index.php` | App shell, widget DOM, script/style loading | frontend.md |
 | `htdocs/assets/css/style.css` | Existing styles and assistant widget/mobile states | frontend.md |
 | `htdocs/assets/js/api.js` | Same-origin JSON fetch and API objects | frontend.md |
@@ -130,6 +132,7 @@ app.js scan/quick action → FileAPI.action()
 | `htdocs/backend/api/chatbot.php` | Session/workspace guard and Gemini generateContent API bridge | backend.md, mcp.md |
 | `htdocs/backend/api/dashboard.php` | Workspace summary and five recent movements | backend.md |
 | `htdocs/backend/api/file_actions.php` | Borrow, return and mark-missing writes | backend.md |
+| `htdocs/backend/api/extract_metadata.php` | Authenticated DeepSeek OCR metadata suggestions | backend.md |
 | `htdocs/backend/api/files.php` | File metadata CRUD and movement logging | backend.md |
 | `htdocs/backend/api/join_requests.php` | Join request and admin decision API | backend.md |
 | `htdocs/backend/api/locations.php` | Workspace location CRUD | backend.md |
@@ -158,6 +161,7 @@ app.js scan/quick action → FileAPI.action()
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
+| `DEEPSEEK_API_KEY` | `htdocs/backend/api/extract_metadata.php` | Server-side DeepSeek metadata extraction and assistant authentication |
 | `GEMINI_API_KEY` | `htdocs/backend/api/chatbot.php` | Server-side Gemini API authentication |
 | `GEMINI_MODEL` | `htdocs/backend/api/chatbot.php` | Gemini model; sample default is `gemini-flash-latest` |
 | `MANAWEYY_MCP_URL` | `htdocs/backend/api/chatbot.php` | Public MCP URL ending in `/mcp` |

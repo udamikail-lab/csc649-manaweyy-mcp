@@ -202,3 +202,9 @@ const ChatbotAPI = {
     body: { workspace_id, message, history }
   })
 };
+
+const MetadataAPI = {
+  suggest: (workspace_id, text) => api('/api/extract_metadata.php', {
+    method: 'POST', body: { workspace_id, text }
+  })
+};

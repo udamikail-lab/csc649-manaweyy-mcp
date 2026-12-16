@@ -56,7 +56,7 @@ Role: file metadata CRUD and movement history writes.
 | `log_file_event(PDO, ...)` | Insert one movement row for file event. |
 | `build_file_change_remarks(old, new)` | Build movement remarks for physical-file and case-metadata edits. |
 
-GET lists workspace files (including firm references, court case metadata and file tracking state) joined to location and borrower username. POST creates record and `MNDOC-FILE-<id>` QR plus `Create` movement. PUT updates file/legal metadata and status and inserts `Move` or `Update`. DELETE removes movement rows then file row. All behavior is write-capable; do not call from assistant search. The route receives suggested values only after the user submits Add File/Save; raw OCR text and captured images never reach this endpoint.
+GET lists workspace files (including firm references, court case metadata and file tracking state) joined to location and borrower username. POST creates record and `MNDOC-FILE-<id>` QR plus `Create` movement. PUT updates file/legal metadata and status and inserts `Move` or `Update`. DELETE removes movement rows then file row. All behavior is write-capable; do not call from assistant search. The route receives suggested values only after the user submits Add File/Save; captured images and raw OCR text never reach this file-write endpoint.
 
 Existing DELETE branch contains a status comparison that references `$status` before it is assigned in that branch; review it before changing delete/status behavior. It is outside the chatbot path and is preserved.
 
@@ -96,3 +96,9 @@ Role: creates `$pdo` for PHP route handlers. Supplied source includes database c
 Session ownership: `htdocs/backend/helpers/session.php::start_app_session()` is shared by `bootstrap.php`, `workspaces.php`, and `join_requests.php`; when `APP_DB_SESSIONS=1`, it stores sessions in `app_sessions` (migration 003). `login.php` regenerates the session ID. Do not rely on serverless filesystem sessions.
 
 Gemini update: `chatbot.php::chatbot_post_json()` performs JSON POST with bounded timeouts; `chatbot_mcp_call()` invokes only two allowlisted MCP tools with signed workspace token; the main loop forwards Gemini function calls and tool results, up to four rounds. Requires GEMINI_API_KEY, GEMINI_MODEL, MANAWEYY_MCP_URL and MANAWEYY_MCP_SHARED_SECRET. Live verification pending. See mcp.md for ownership and data handling.
+
+## `htdocs/backend/api/extract_metadata.php`
+
+Authenticated POST route for OCR metadata suggestions. Checks workspace membership, bounds text to 16,000 bytes and sends it to DeepSeek using DEEPSEEK_API_KEY. The prompt treats document text as untrusted, requests a fixed JSON field set and leaves uncertain values blank. The response is limited to known fields and lengths, with filing date validation. No file or movement writes occur. Provider failures return an error for retry; raw text and keys are not logged. Called by MetadataAPI.suggest() from applyDocumentMetadata().
+
+Validation: PHP syntax check and authenticated live extraction request after deployment. Frontend behavior tests are in tests/metadata_suggestions.test.cjs.
