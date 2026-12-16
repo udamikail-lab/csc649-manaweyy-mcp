@@ -118,9 +118,12 @@ $tools = [['functionDeclarations' => [
 if (!preg_match('/^[a-zA-Z0-9._-]+$/', $model)) fail('The file assistant model is not configured correctly', 503);
 $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent';
 try {
-    for ($round = 0; $round < 4; $round++) {
+    for ($round = 0; $round < 5; $round++) {
         $body = ['systemInstruction' => ['parts' => [['text' => $instructions]]],
             'contents' => $contents, 'tools' => $tools];
+        if ($round === 4) {
+            $body['toolConfig'] = ['functionCallingConfig' => ['mode' => 'NONE']];
+        }
         try {
             $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 20);
         } catch (RuntimeException $provider_error) {
