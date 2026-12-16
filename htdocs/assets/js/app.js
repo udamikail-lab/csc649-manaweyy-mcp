@@ -936,6 +936,26 @@ async function loadFilesAndLocations() {
   state.locations = locations.locations || [];
 }
 
+window.openAssistantFile = async function (fileId, workspaceId) {
+  if (!state.workspace || String(state.workspace.workspace_id) !== String(workspaceId)) {
+    showToast('Select the original workspace to open this file');
+    return false;
+  }
+  try {
+    await loadFilesAndLocations();
+    if (!state.workspace || String(state.workspace.workspace_id) !== String(workspaceId)) return false;
+    if (!state.files.some((file) => Number(file.file_id) === Number(fileId))) {
+      showToast('File not found in this workspace');
+      return false;
+    }
+    await openFileInfo(fileId);
+    return true;
+  } catch (_) {
+    showToast('Could not load file details');
+    return false;
+  }
+};
+
 async function renderFiles() {
   setLoading('Loading files...');
 

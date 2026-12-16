@@ -45,6 +45,13 @@ body { box-sizing: border-box; background: var(--bg); }
 .manaweyy-chat-close svg { width:1.1rem; height:1.1rem; }
 .manaweyy-chat-messages { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:.75rem; padding:1rem; background:#f8fafc; }
 .manaweyy-chat-message { max-width:90%; padding:.7rem .8rem; border:1px solid #e2e8f0; border-radius:.85rem .85rem .85rem .25rem; background:#fff; color:#334155; font-size:.84rem; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+.manaweyy-chat-explanation summary { cursor:pointer; color:var(--primary); font-weight:600; }
+.manaweyy-chat-explanation > div { margin-top:.6rem; white-space:pre-wrap; }
+.manaweyy-chat-results { display:grid; gap:.5rem; margin-top:.7rem; }
+.manaweyy-chat-file { display:flex; flex-direction:column; gap:.2rem; width:100%; padding:.65rem; border:1px solid #cbd5e1; border-radius:.5rem; background:#fff; color:#334155; text-align:left; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
+.manaweyy-chat-file:hover, .manaweyy-chat-file:focus-visible { border-color:var(--primary); outline:2px solid transparent; box-shadow:0 0 0 2px var(--primary); }
+.manaweyy-chat-file span { font-size:.78rem; }
+.manaweyy-chat-file-action { color:var(--primary); font-weight:600; }
 .manaweyy-chat-message.is-user { align-self:flex-end; border-color:var(--primary); border-radius:.85rem .85rem .25rem .85rem; background:var(--primary); color:#fff; }
 .manaweyy-chat-message.is-pending { color:#64748b; font-style:italic; }
 .manaweyy-chat-form { display:flex; align-items:center; gap:.5rem; padding:.7rem .8rem .4rem; border-top:1px solid #e2e8f0; background:#fff; }

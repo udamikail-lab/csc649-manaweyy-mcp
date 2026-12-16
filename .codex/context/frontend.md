@@ -153,3 +153,9 @@ Role: legacy single-page application state and render/controller code. `state` o
 ### Global effects and dependencies
 
 `app.js` reads/writes `state`, DOM, browser camera and API wrappers. File actions call `FileAPI`, locations call `LocationAPI`, movement/history call `MovementAPI`, workspace/auth/admin views call their matching API objects. `init()` is the app entry point. Document OCR is a separate camera stream from `html5-qrcode`; `closeModal()` and `openModal()` stop its stream and terminate its worker. Chat widget visibility remains delegated to `syncChatbotContext()`; do not infer workspace access from DOM alone.
+
+## Assistant result navigation (2026-12-16)
+
+`mentionedFiles(reply, files)` in `htdocs/assets/js/chatbot.js` matches unique firm matter IDs, docket numbers or exact file names in assistant text against the current workspace file list. Duplicate references and unrecognized AI text do not become links. `renderMessages()` displays verified matches as keyboard-accessible file buttons with recorded location, status and borrower; the original answer remains in a collapsible explanation. Button text uses DOM `textContent`. `sendMessage()` loads the workspace list after an answer, retains plain text on failure and guards workspace changes.
+
+`window.openAssistantFile(fileId, workspaceId)` in `htdocs/assets/js/app.js` verifies active workspace, reloads files and locations, verifies the file still belongs to the selected workspace, then opens the existing `openFileInfo()` modal. A workspace switch or missing file prevents navigation. Effects: authenticated network reads and modal UI only. Styles belong to `htdocs/assets/css/style.css` `.manaweyy-chat-*`. Exact answer-to-record matching can omit shortened or paraphrased names; it never creates links from guessed identifiers.
