@@ -123,6 +123,7 @@ app.js scan/quick action → FileAPI.action()
 
 | File | Responsibility | Detailed context |
 | --- | --- | --- |
+| `tests/camera_flow.test.cjs` | Simulated camera dialog lifecycle and capture tests | frontend.md |
 | `tests/metadata_suggestions.test.cjs` | Node tests for AI suggestions, manual edits, workspace changes and failures | frontend.md, backend.md |
 | `htdocs/index.php` | App shell, widget DOM, script/style loading | frontend.md |
 | `htdocs/assets/css/style.css` | Existing styles and assistant widget/mobile states | frontend.md |

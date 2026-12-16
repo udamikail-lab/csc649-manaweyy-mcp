@@ -1122,20 +1122,11 @@ function fileMetadataFormValues(prefix) {
   return values;
 }
 
-function stopDocumentCamera(hidePanel = false) {
+function stopDocumentCamera() {
   documentCameraRequestId++;
-  if (documentCameraStream) {
-    documentCameraStream.getTracks().forEach(track => track.stop());
-    documentCameraStream = null;
-  }
-
-  const video = document.getElementById('af-camera-video');
-  if (video) video.srcObject = null;
-
-  const captureButton = document.getElementById('af-capture-document');
-  if (captureButton) captureButton.disabled = true;
-
-  if (hidePanel) document.getElementById('af-camera-panel')?.classList.add('hidden');
+  stopCameraStreamOnly();
+  const dialog = document.getElementById('af-camera-panel');
+  if (dialog?.open) dialog.close();
 }
 
 function stopDocumentOcrWorker() {
@@ -1167,44 +1158,54 @@ function loadTesseractLibrary() {
 }
 
 async function startDocumentCamera() {
-  const panel = document.getElementById('af-camera-panel');
+  const dialog = document.getElementById('af-camera-panel');
   const video = document.getElementById('af-camera-video');
-  const status = document.getElementById('af-ocr-status');
+  const status = document.getElementById('af-camera-status');
   const captureButton = document.getElementById('af-capture-document');
+  if (!dialog || !video || !status || !captureButton) return;
 
-  if (!panel || !video || !status || !captureButton) return;
-  panel.classList.remove('hidden');
-  status.textContent = 'Connecting to the camera…';
-
+  stopDocumentCamera();
+  if (!dialog.open) dialog.showModal();
+  status.textContent = 'Connecting to the camera...';
   if (!navigator.mediaDevices?.getUserMedia) {
-    status.textContent = 'Camera access needs localhost or an HTTPS connection in a supported browser.';
+    status.textContent = 'Camera access needs HTTPS or localhost in a supported browser.';
     return;
   }
 
-  stopDocumentCamera(false);
   const requestId = ++documentCameraRequestId;
-
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
-      audio: false
+      video: { facingMode: { ideal: 'environment' } }, audio: false
     });
-    if (requestId !== documentCameraRequestId || !document.body.contains(video)) {
+    if (requestId !== documentCameraRequestId || !dialog.open || !document.body.contains(video)) {
       stream.getTracks().forEach(track => track.stop());
       return;
     }
     documentCameraStream = stream;
-    video.srcObject = documentCameraStream;
+    video.srcObject = stream;
     await video.play();
+    if (requestId !== documentCameraRequestId || !dialog.open) return;
     captureButton.disabled = false;
-    status.textContent = 'Frame the first page, then capture it to suggest metadata.';
+    status.textContent = 'Fit the page in the camera view, then tap Snap.';
   } catch (error) {
-    if (requestId !== documentCameraRequestId || !document.body.contains(status)) return;
+    if (requestId !== documentCameraRequestId || !dialog.open) return;
+    stopCameraStreamOnly();
     const denied = error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError';
     status.textContent = denied
-      ? 'Camera permission was denied. Allow camera access in browser settings, then try again.'
-      : 'Could not open the camera. Check that a camera is connected and try again.';
+      ? 'Camera permission was denied. Allow camera access in browser settings, then retry.'
+      : 'Could not open the camera. Check that a camera is connected and retry.';
   }
+}
+
+function stopCameraStreamOnly() {
+  if (documentCameraStream) {
+    documentCameraStream.getTracks().forEach(track => track.stop());
+    documentCameraStream = null;
+  }
+  const video = document.getElementById('af-camera-video');
+  if (video) video.srcObject = null;
+  const button = document.getElementById('af-capture-document');
+  if (button) button.disabled = true;
 }
 
 async function captureDocumentAndSuggestMetadata(prefix = 'af') {
@@ -1222,8 +1223,11 @@ async function captureDocumentAndSuggestMetadata(prefix = 'af') {
   canvas.width = Math.round(video.videoWidth * scale);
   canvas.height = Math.round(video.videoHeight * scale);
   canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-  stopDocumentCamera(false);
-  captureButton.disabled = true;
+  stopDocumentCamera();
+  document.getElementById('af-scan-feedback')?.classList.remove('hidden');
+  document.getElementById('af-ocr-review')?.classList.add('hidden');
+  status.dataset.requestId = String(Number(status.dataset.requestId || 0) + 1);
+  stopDocumentOcrWorker();
   const ocrGeneration = documentOcrGeneration;
 
   try {
@@ -1265,9 +1269,9 @@ async function captureDocumentAndSuggestMetadata(prefix = 'af') {
     }
     await applyDocumentMetadata(recognizedText, prefix);
   } catch (error) {
-    status.textContent = error.message || 'Could not read text from this image.';
-  } finally {
-    captureButton.disabled = !documentCameraStream;
+    if (ocrGeneration === documentOcrGeneration && document.body.contains(status)) {
+      status.textContent = error.message || 'Could not read text from this image.';
+    }
   }
 }
 
@@ -1335,15 +1339,27 @@ async function applyDocumentMetadata(rawText, prefix = 'af') {
 
 function fileMetadataScanPanel() {
   return `
-    <section id="af-camera-panel" class="hidden border border-slate-200 rounded-xl p-3 bg-slate-50">
-      <video id="af-camera-video" class="w-full max-h-64 aspect-video rounded-lg bg-slate-900 object-contain" autoplay muted playsinline aria-label="Document camera preview"></video>
-      <p class="mt-2 text-xs text-slate-600">The image stays in this browser. Recognized text is sent to DeepSeek for metadata suggestions.</p>
-      <div class="flex flex-wrap gap-2 mt-3">
-        <button type="button" onclick="startDocumentCamera()" class="min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-100">Start camera</button>
-        <button type="button" id="af-capture-document" onclick="captureDocumentAndSuggestMetadata('af')" class="min-h-[44px] px-3 rounded-lg text-sm font-medium text-white disabled:opacity-50" style="background:var(--primary)" disabled>Capture and suggest</button>
-        <button type="button" onclick="stopDocumentCamera(true)" class="min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white text-sm hover:bg-slate-100">Close camera</button>
+    <dialog id="af-camera-panel" class="document-camera" aria-labelledby="af-camera-title"
+      oncancel="event.preventDefault(); stopDocumentCamera()">
+      <div class="document-camera__header">
+        <h3 id="af-camera-title">Scan document</h3>
+        <button type="button" onclick="stopDocumentCamera()">Cancel</button>
       </div>
-      <p id="af-ocr-status" class="mt-2 min-h-5 text-xs text-slate-600" role="status" aria-live="polite"></p>
+      <div class="document-camera__view">
+        <video id="af-camera-video" autoplay muted playsinline aria-label="Document camera preview"></video>
+      </div>
+      <div class="document-camera__controls">
+        <p id="af-camera-status" role="status" aria-live="polite"></p>
+        <p class="document-camera__notice">The image stays in this browser. Recognized text is sent to DeepSeek for metadata suggestions.</p>
+        <div class="document-camera__buttons">
+          <button type="button" onclick="startDocumentCamera()">Retry camera</button>
+          <button type="button" id="af-capture-document" class="document-camera__snap"
+            onclick="captureDocumentAndSuggestMetadata('af')" disabled>Snap</button>
+        </div>
+      </div>
+    </dialog>
+    <section id="af-scan-feedback" class="hidden border border-slate-200 rounded-xl p-3 bg-slate-50">
+      <p id="af-ocr-status" class="min-h-5 text-xs text-slate-600" role="status" aria-live="polite"></p>
       <div id="af-ocr-review" class="hidden mt-3">
         <label for="af-ocr-text" class="block text-xs font-medium text-slate-700 mb-1">Recognized text (review and correct if needed)</label>
         <textarea id="af-ocr-text" rows="6" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-200"></textarea>
@@ -3299,7 +3315,7 @@ function showQrModal(title, qrText, hint) {
 }
 
 function openModal(html, options = {}) {
-  stopDocumentCamera(true);
+  stopDocumentCamera();
   stopDocumentOcrWorker();
 
   const container = document.getElementById('modal-container');
@@ -3329,7 +3345,7 @@ function openModal(html, options = {}) {
 }
 
 function closeModal() {
-  stopDocumentCamera(true);
+  stopDocumentCamera();
   stopDocumentOcrWorker();
 
   document.getElementById('modal-container').classList.add('hidden');

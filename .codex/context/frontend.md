@@ -103,10 +103,10 @@ Role: legacy single-page application state and render/controller code. `state` o
 | `filterFiles()` | Filters visible file cards by name, description, firm matter/client references, court docket number, case metadata, status and location. |
 | `fileMetadataFields(prefix, file)` | Builds the editable firm matter ID, synthetic client reference, court case number, matter title, court, case filing date, case type, document type and tags fields for Add/Edit File. |
 | `fileMetadataFormValues(prefix)` | Reads the nine law-firm metadata fields for the existing `FileAPI` create/update calls. |
-| `fileMetadataScanPanel()` | Returns the hidden camera preview, capture/stop controls and privacy/status text for Add File. |
-| `startDocumentCamera()` / `stopDocumentCamera(hidePanel)` | Request and stop the separate document camera stream; do not call the QR scanner. |
+| `fileMetadataScanPanel()` | Renders the full-viewport native camera dialog plus the separate hidden OCR feedback/review section in Add File. |
+| `startDocumentCamera()` / `stopDocumentCamera(hidePanel)` | Open/close the native camera dialog and manage the separate document stream. Cancel invalidates pending permission requests. stopCameraStreamOnly() releases tracks and clears the preview after errors. |
 | `loadTesseractLibrary()` | Loads the Tesseract.js CDN script only when the user captures a document; no image/text is passed to the script request. |
-| `captureDocumentAndSuggestMetadata(prefix)` | Captures one video frame, runs Tesseract locally, displays recognized text and calls applyDocumentMetadata(). Image remains local. |
+| `captureDocumentAndSuggestMetadata(prefix)` | Captures one frame, closes the dialog and releases the camera immediately, then runs local Tesseract and calls applyDocumentMetadata() in the original form. A new capture invalidates older OCR/AI responses. Image remains local. Tests: tests/camera_flow.test.cjs. |
 | `applyDocumentMetadata(rawText, prefix)` | Sends OCR text to MetadataAPI.suggest() for DeepSeek extraction. Fills empty or previously AI-filled fields, clearing obsolete suggestions and preserving manual edits. Tests: tests/metadata_suggestions.test.cjs. Guards stale workspace/modal responses; reports errors for retry. |
 | `MetadataAPI.suggest(workspace_id, text)` | POSTs recognized text to the authenticated extraction endpoint. |
 | `stopDocumentOcrWorker()` | Terminates and clears the local OCR worker when modals are opened/closed. |
@@ -159,6 +159,10 @@ Role: legacy single-page application state and render/controller code. `state` o
 `mentionedFiles(reply, files)` in `htdocs/assets/js/chatbot.js` matches unique firm matter IDs, docket numbers or exact file names in assistant text against the current workspace file list. Duplicate references and unrecognized AI text do not become links. `renderMessages()` displays verified matches as keyboard-accessible file buttons with recorded location, status and borrower; the original answer remains in a collapsible explanation. Button text uses DOM `textContent`. `sendMessage()` loads the workspace list after an answer, retains plain text on failure and guards workspace changes.
 
 `window.openAssistantFile(fileId, workspaceId)` in `htdocs/assets/js/app.js` verifies active workspace, reloads files and locations, verifies the file still belongs to the selected workspace, then opens the existing `openFileInfo()` modal. Also called by file-name buttons in `renderHistoryTable()`. A workspace switch or missing file prevents navigation. Effects: authenticated network reads and modal UI only. Styles belong to `htdocs/assets/css/style.css` `.manaweyy-chat-*`. Exact answer-to-record matching can omit shortened or paraphrased names; it never creates links from guessed identifiers.
+
+### Full-screen document camera
+
+Styles in htdocs/assets/css/style.css under .document-camera size the native dialog to the viewport, account for safe areas and preserve the full video frame with object-fit: contain. Cancel or Escape releases the stream and returns to the unchanged Add File form. Snap closes the dialog before OCR starts; feedback and editable recognized text appear in the form. Tests in tests/camera_flow.test.cjs simulate capture, cancellation and denied permission. Physical camera behavior requires device verification.
 
 ### OCR review flow
 
