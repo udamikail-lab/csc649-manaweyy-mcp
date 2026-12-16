@@ -102,3 +102,9 @@ Gemini update: `chatbot.php::chatbot_post_json()` performs JSON POST with bounde
 Authenticated POST route for OCR metadata suggestions. Checks workspace membership, bounds text to 16,000 bytes and sends it to DeepSeek using DEEPSEEK_API_KEY. The prompt treats document text as untrusted, requests a fixed JSON field set and leaves uncertain values blank. The response is limited to known fields and lengths, with filing date validation. No file or movement writes occur. Provider failures return an error for retry; raw text and keys are not logged. Called by MetadataAPI.suggest() from applyDocumentMetadata().
 
 Validation: PHP syntax check and authenticated live extraction request after deployment. Frontend behavior tests are in tests/metadata_suggestions.test.cjs.
+
+## `htdocs/backend/helpers/court_search.php`
+
+`chatbot_court_query(message)` recognizes simple court-place searches in Malay or English and returns the place and any specified court level. Questions with extra filters return null for the normal AI flow.
+
+`chatbot_court_reply(rows, query, message)` formats only MCP-returned court records and their recorded storage/status, or explains an empty result. The chatbot route calls this path before model generation for recognized searches, preventing unrelated model-added results. The signed workspace scope still applies. Tests: `tests/court_chatbot_test.php`.

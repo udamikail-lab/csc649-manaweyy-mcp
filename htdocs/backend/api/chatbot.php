@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../helpers/bootstrap.php';
+require_once __DIR__ . '/../helpers/court_search.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     fail('Method not allowed', 405);
@@ -145,6 +146,20 @@ function chatbot_deepseek_answer(string $key, string $instructions, array $histo
         }
     }
     throw new RuntimeException('Assistant exceeded tool call limit');
+}
+
+$court_query = chatbot_court_query($message);
+if ($court_query !== null) {
+    try {
+        $result = chatbot_mcp_call($mcp_url, $mcp_token, 'search_file_metadata',
+            ['query' => $court_query, 'scope' => 'court', 'limit' => 25]);
+        $rows = json_decode($result['result'] ?? '', true);
+        if (!is_array($rows)) throw new RuntimeException('Invalid court search response');
+        ok(['reply' => chatbot_court_reply($rows, $court_query, $message)], 'Court search ready');
+    } catch (Throwable $e) {
+        error_log('Manaweyy court search failed: ' . $e->getMessage());
+        fail('Court search is unavailable right now. Please try again.', 502);
+    }
 }
 
 $history = $data['history'] ?? [];

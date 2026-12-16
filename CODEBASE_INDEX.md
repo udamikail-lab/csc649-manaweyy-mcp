@@ -60,6 +60,7 @@ chatbot.js sendMessage()
 → _authenticated_workspace_id() reads workspace_id from verified token claims
 → search_file_metadata() runs _search_files_sync() or get_file_status() runs _get_file_status_sync()
 → parameterized read-only metadata query, with court scope restricted to court_name
+Simple court-place questions use chatbot_court_query() → MCP court scope → chatbot_court_reply() directly.
 → assistant reply rendered as textContent in chatbot.js
 ```
 
@@ -111,13 +112,17 @@ app.js scan/quick action → FileAPI.action()
 | `MetadataAPI.suggest()` | API wrapper | `htdocs/assets/js/api.js` | frontend.md |
 | `fileMetadataFields()` | function | `htdocs/assets/js/app.js` | frontend.md |
 | `loadTesseractLibrary()` | function | `htdocs/assets/js/app.js` | frontend.md |
-| `require_workspace_access()` | function | `htdocs/backend/helpers/bootstrap.php` | backend.md |
+| `require_workspace_access()` | function | `htdocs/backend/helpers/court_search.php` | Recognize simple court searches and format recorded matches | backend.md |
+| `tests/court_chatbot_test.php` | Court chatbot routing and reply tests | backend.md |
+| `htdocs/backend/helpers/bootstrap.php` | backend.md |
 | `create_chatbot_mcp_token()` | function | `htdocs/backend/api/chatbot.php` | backend.md / mcp.md |
 | `chatbot_response_text()` | function | `htdocs/backend/api/chatbot.php` | backend.md |
 | `SignedWorkspaceTokenVerifier.verify_token()` | method | `mcp_server/court_search.py` | Court-name query normalization and parameterized conditions | mcp.md |
 | `tests/test_court_search.py` | Court search alias and arbitrary-place tests | mcp.md |
 | `mcp_server/main.py` | mcp.md |
 | `_authenticated_workspace_id()` | function | `mcp_server/main.py` | mcp.md |
+| `chatbot_court_query()` | function | `htdocs/backend/helpers/court_search.php` | backend.md |
+| `chatbot_court_reply()` | function | `htdocs/backend/helpers/court_search.php` | backend.md |
 | `court_search_conditions()` | function | `mcp_server/court_search.py` | mcp.md |
 | `court_search_groups()` | function | `mcp_server/court_search.py` | mcp.md |
 | `_search_files_sync()` | function | `mcp_server/main.py` | mcp.md |
