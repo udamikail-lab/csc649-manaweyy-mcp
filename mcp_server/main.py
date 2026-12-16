@@ -84,7 +84,7 @@ def _database_tls() -> ssl.SSLContext | None:
     return ssl.create_default_context(cafile=ca_path) if ca_path else None
 
 
-def _search_files_sync(workspace_id: int, query: str, limit: int) -> list[dict[str, Any]]:
+def _search_files_sync(workspace_id: int, query: str, limit: int, scope: str = "all") -> list[dict[str, Any]]:
     stop_words = {
         "a", "an", "and", "are", "at", "can", "find", "file", "files", "for", "have", "i", "in",
         "is", "look", "me", "of", "on", "please", "show", "the", "to", "want", "what", "where", "which",
@@ -106,6 +106,10 @@ def _search_files_sync(workspace_id: int, query: str, limit: int) -> list[dict[s
         "f.case_name", "f.court_name",
         "f.filing_date", "f.nature_of_suit", "f.document_type", "f.tags",
     ]
+    if scope == "case_type":
+        match_fields = ["f.nature_of_suit"]
+    elif scope != "all":
+        raise ValueError("Unsupported search scope")
     term_groups: list[str] = []
     parameters: list[Any] = [workspace_id]
     for term in terms:
@@ -274,14 +278,16 @@ server = MCPServer(
     ),
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
 )
-async def search_file_metadata(query: str, limit: int = 20) -> str:
+async def search_file_metadata(query: str, limit: int = 20, scope: str = "all") -> str:
     """Find matching file metadata without accepting a workspace ID from the caller."""
     workspace_id = _authenticated_workspace_id()
     cleaned_query = query.strip()[:180]
     if not cleaned_query:
         return "[]"
 
-    rows = await anyio.to_thread.run_sync(_search_files_sync, workspace_id, cleaned_query, limit)
+    if scope not in ("all", "case_type"):
+        raise ValueError("Unsupported search scope")
+    rows = await anyio.to_thread.run_sync(_search_files_sync, workspace_id, cleaned_query, limit, scope)
     return json.dumps(rows, ensure_ascii=False, default=str)
 
 

@@ -66,6 +66,7 @@ $instructions = "You are the read-only Manaweyy DOC law-firm file assistant. Use
 $instructions .= " Metadata search matches literal words and requires every search word; it is not semantic search. For broad tasks, translate the user's meaning to a concise English legal category likely to appear in metadata, search one distinctive keyword at a time, and try an alternative related keyword if necessary. For example, unpaid wages can correspond to Labor or Fair Standards. Use the returned search results directly for location, status and holder; do not make separate status calls for each result. Distinguish possible relevance from proof of the contents. If results may be incomplete, say so; if the task lacks identifying detail, ask a useful clarification rather than guessing.";
 $instructions .= " If a broad legal-topic search has no results, try at least one genuinely different single-word category before concluding, within the tool limit. For detention by immigration, possible metadata labels include immigration and habeas. State which terms did not match instead of claiming the entire database contains no relevant records.";
 $instructions .= " Today in UTC is " . gmdate('Y-m-d') . ". Use this date to interpret relative dates; never guess the current year. If the user has not identified which company, person, matter or case they mean, ask for that identifying detail before listing or guessing specific cases.";
+$instructions .= " For topic or legal practice recommendations, use search_file_metadata with scope case_type so the query matches the recorded case type, not a company name. Do not recommend a case solely because a substring appears in a party name. Return candidates only as potentially relevant and explain the recorded case type. Case-type searches exclude records with missing categories, and categories alone cannot prove a specific claim or file contents. For an actual named party or file reference use scope all. If a topic search has no candidates, explain the search may be incomplete.";
 
 function chatbot_post_json(string $url, array $body, array $headers, int $timeout = 30): array {
     $ch = curl_init($url);
@@ -114,7 +115,7 @@ if (is_array($history)) foreach (array_slice($history, -8) as $entry) {
 $contents[] = ['role' => 'user', 'parts' => [['text' => substr($message, 0, 2000)]]];
 $tools = [['functionDeclarations' => [
     ['name' => 'search_file_metadata', 'description' => 'Find files related to a matter, case, document type or task using metadata.',
-     'parameters' => ['type' => 'OBJECT', 'properties' => ['query' => ['type' => 'STRING', 'description' => 'Key matter or document search words'], 'limit' => ['type' => 'INTEGER']], 'required' => ['query']]],
+     'parameters' => ['type' => 'OBJECT', 'properties' => ['query' => ['type' => 'STRING', 'description' => 'Key matter or document search words'], 'limit' => ['type' => 'INTEGER'], 'scope' => ['type' => 'STRING', 'enum' => ['all', 'case_type'], 'description' => 'case_type searches only the recorded practice area/case type; all searches all metadata']], 'required' => ['query']]],
     ['name' => 'get_file_status', 'description' => 'Get recorded location, status and holder of a specific file by its exact reference.',
      'parameters' => ['type' => 'OBJECT', 'properties' => ['file_reference' => ['type' => 'STRING']], 'required' => ['file_reference']]]
 ]]];
@@ -128,7 +129,13 @@ try {
             $body['toolConfig'] = ['functionCallingConfig' => ['mode' => 'NONE']];
         }
         try {
-            $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 20);
+            try {
+                $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 20);
+            } catch (RuntimeException $fallback_error) {
+                if (!in_array($fallback_error->getCode(), [429, 503], true)) throw $fallback_error;
+                usleep(2000000);
+                $response = chatbot_post_json($url, $body, ['x-goog-api-key: ' . $api_key], 20);
+            }
         } catch (RuntimeException $provider_error) {
             if (!in_array($provider_error->getCode(), [0, 429, 500, 502, 503, 504], true) || $model === 'gemini-flash-lite-latest') {
                 throw $provider_error;
@@ -163,5 +170,5 @@ try {
     throw new RuntimeException('Assistant exceeded tool call limit');
 } catch (Throwable $e) {
     error_log('Manaweyy assistant request failed: ' . $e->getMessage());
-    fail('The file assistant is unavailable right now. Please try again.', 502);
+    fail('The file assistant is unavailable right now. Please try again.', $e->getCode() === 429 ? 429 : 502);
 }
