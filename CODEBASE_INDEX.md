@@ -15,6 +15,7 @@ Manaweyy DOC is a PHP/MySQL physical-file tracker with a JavaScript single-page 
 
 ## Source of Truth and Ownership
 
+- Court directory: `courts` owns official CourtListener names. `files.court_id` references it; legacy/manual `files.court_name` is the fallback when no directory entry is linked.
 - File metadata, status and borrower: MySQL `files` row; the existing PHP file and action routes own writes.
 - Search metadata suggested from a camera image: law-firm matter and document fields on the `files` row, including firm matter ID, synthetic client reference and separate court docket number; browser OCR and DeepSeek propose values, with user review before the PHP write.
 - Recorded storage hierarchy: MySQL `locations` rows (`parent_location_id`); `locations.php` owns writes.
@@ -59,7 +60,7 @@ chatbot.js sendMessage()
 → SignedWorkspaceTokenVerifier.verify_token()
 → _authenticated_workspace_id() reads workspace_id from verified token claims
 → search_file_metadata() runs _search_files_sync() or get_file_status() runs _get_file_status_sync()
-→ parameterized read-only metadata query, with court scope restricted to court_name
+→ parameterized read-only metadata query, with court scope searches the joined court name or the manual fallback
 Simple court-place questions use chatbot_court_query() → MCP court scope → chatbot_court_reply() directly.
 → assistant reply rendered as textContent in chatbot.js
 ```
@@ -123,6 +124,7 @@ app.js scan/quick action → FileAPI.action()
 | `_authenticated_workspace_id()` | function | `mcp_server/main.py` | mcp.md |
 | `chatbot_court_query()` | function | `htdocs/backend/helpers/court_search.php` | backend.md |
 | `chatbot_court_reply()` | function | `htdocs/backend/helpers/court_search.php` | backend.md |
+| `resolve_court_reference()` | function | `htdocs/backend/api/files.php` | database.md, backend.md |
 | `court_search_conditions()` | function | `mcp_server/court_search.py` | mcp.md |
 | `court_search_groups()` | function | `mcp_server/court_search.py` | mcp.md |
 | `_search_files_sync()` | function | `mcp_server/main.py` | mcp.md |
@@ -164,6 +166,10 @@ app.js scan/quick action → FileAPI.action()
 | `mcp_server/requirements.txt` | Python runtime dependencies | mcp.md |
 | `mcp_server/.env.example` | MCP VM environment variable names | configuration.md |
 | `htdocs/backend/config/db.php.example` | Safe environment-based PHP database template for fresh clones | configuration.md |
+| `database/migrations/004_add_courts.sql` | Court directory and nullable file foreign key | database.md |
+| `dataset/courtlistener/build_court_directory.py` | Join CourtListener court IDs to the sampled files | database.md |
+| `dataset/courtlistener/courts_2000.csv` | Official court-name directory for the sample | database.md |
+| `dataset/courtlistener/court_link_report.json` | Live link verification summary | database.md |
 | `database/migrations/001_add_case_metadata.sql` | Adds searchable court and document fields to `files` | database.md |
 | `database/migrations/002_add_law_firm_references.sql` | Adds firm matter ID, client reference and court docket number while preserving legacy codes | database.md |
 | `.gitignore` | Excludes local DB credentials, runtime files, Python artifacts and generated archives | configuration.md |

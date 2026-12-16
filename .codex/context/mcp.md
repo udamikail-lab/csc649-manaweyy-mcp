@@ -139,6 +139,8 @@ The chatbot system instructions require topic recommendations to copy each fileâ
 
 `court_search_groups(query)` removes common Malay/English question words and groups common aliases and court levels. Arbitrary place names remain searchable as individual terms, with all groups required. The alias table supplements general matching and does not restrict valid places.
 
-`court_search_conditions(query)` returns parameterized SQL conditions and values for `f.court_name` only. Short aliases use word-boundary regex to avoid matching inside other names. Called by `_search_files_sync(scope="court")`, which retains the signed workspace filter and read-only transaction. No storage-location field participates. Missing court metadata cannot match, and proximity is not calculated.
+`court_search_conditions(query)` returns parameterized SQL conditions and values for the joined court name only. Short aliases use word-boundary regex to avoid matching inside other names. Called by `_search_files_sync(scope="court")`, which retains the signed workspace filter and read-only transaction. The search uses `COALESCE(c.court_name, f.court_name)` after joining `courts` via `files.court_id`. No storage-location field participates. Missing court metadata cannot match, and proximity is not calculated.
 
 Tests in `tests/test_court_search.py` cover Malay phrasing, aliases, unlisted cities and field isolation. PHP chatbot instructions and tool schemas request court scope for court-place questions.
+
+The read-only MCP account needs SELECT on `courts`. Search and status lookups return the joined court name and court ID, falling back to a manually entered name for unlinked files.

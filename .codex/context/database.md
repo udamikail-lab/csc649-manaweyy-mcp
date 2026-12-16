@@ -43,3 +43,13 @@ Role: schema-only dump of local `manaweyy_doc_codex_local`, created for deployme
 ## File: `database/migrations/003_app_sessions.sql`
 
 Creates `app_sessions(id, data, expires_at)` with expiry index for `start_app_session()` in `htdocs/backend/helpers/session.php`. Session handler is its sole application reader/writer and garbage collector. Deployment and TiDB compatibility remain unverified.
+
+## `database/migrations/004_add_courts.sql`
+
+Creates the global `courts(court_id, court_name)` directory and nullable `files.court_id` foreign key. Apply once before deploying the joined PHP/MCP readers. The existing `files.court_name` remains the manual fallback. Linked names are read from the directory through `COALESCE(c.court_name, f.court_name)`. The MCP reader requires SELECT on `courts` in addition to its existing read-only grants.
+
+`htdocs/backend/api/files.php::resolve_court_reference()` links a unique exact directory-name match on create/edit. Unmatched or ambiguous names remain in the manual field. Editing a linked file preserves its ID when the name is unchanged and resolves the new name otherwise.
+
+For the live demo, 188 directory entries were imported from the official 2026-09-30 CourtListener courts snapshot and 2,000 verified source docket records linked by ID. Existing manual names were protected. The metadata migration left location, status and holder unchanged. `dataset/courtlistener/court_link_report.json` records the verification.
+
+`dataset/courtlistener/build_court_directory.py::main()` reads the sampled `synthetic_files_2000.csv` and the official courts snapshot, downloading the snapshot if absent. It validates every ID and writes `courts_2000.csv`. This is a reproducible local data preparation step and does not write the application database.

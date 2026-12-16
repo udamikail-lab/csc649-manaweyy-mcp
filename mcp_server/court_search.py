@@ -63,10 +63,10 @@ def court_search_conditions(query: str) -> tuple[list[str], list[str]]:
         alternatives = []
         for term in group:
             if len(term) <= 2:
-                alternatives.append("LOWER(f.court_name) REGEXP %s")
+                alternatives.append("LOWER(COALESCE(c.court_name, f.court_name)) REGEXP %s")
                 parameters.append("(^|[^a-z0-9])" + re.escape(term) + "([^a-z0-9]|$)")
             else:
-                alternatives.append("LOWER(f.court_name) LIKE %s")
+                alternatives.append("LOWER(COALESCE(c.court_name, f.court_name)) LIKE %s")
                 parameters.append("%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
         conditions.append("(" + " OR ".join(alternatives) + ")")
     return conditions, parameters

@@ -108,3 +108,5 @@ Validation: PHP syntax check and authenticated live extraction request after dep
 `chatbot_court_query(message)` recognizes simple court-place searches in Malay or English and returns the place and any specified court level. Questions with extra filters return null for the normal AI flow.
 
 `chatbot_court_reply(rows, query, message)` formats only MCP-returned court records and their recorded storage/status, or explains an empty result. The chatbot route calls this path before model generation for recognized searches, preventing unrelated model-added results. The signed workspace scope still applies. Tests: `tests/court_chatbot_test.php`.
+
+Court directory integration: `files.php::resolve_court_reference()` resolves unique exact court names on create/edit. GET and `get_file()` join `courts` and return the linked name with the manual field as fallback. Changes to a linked name resolve a new ID or retain the new manual text.

@@ -110,7 +110,7 @@ def _search_files_sync(workspace_id: int, query: str, limit: int, scope: str = "
         match_fields = [
             "f.file_name", "f.description", "f.status", "l.location_name", "p.location_name",
             "g.location_name", "u.username", "f.firm_matter_id", "f.matter_code", "f.client_reference", "f.court_case_number",
-            "f.case_name", "f.court_name",
+            "f.case_name", "COALESCE(c.court_name, f.court_name)",
             "f.filing_date", "f.nature_of_suit", "f.document_type", "f.tags",
         ]
         if scope == "case_type":
@@ -136,7 +136,8 @@ def _search_files_sync(workspace_id: int, query: str, limit: int, scope: str = "
             f.court_case_number,
             f.matter_code AS legacy_matter_code,
             f.case_name,
-            f.court_name,
+            COALESCE(c.court_name, f.court_name) AS court_name,
+            f.court_id,
             f.filing_date,
             f.nature_of_suit,
             f.document_type,
@@ -148,6 +149,7 @@ def _search_files_sync(workspace_id: int, query: str, limit: int, scope: str = "
             END AS recorded_location,
             CASE WHEN f.status = 'Borrowed' THEN u.username ELSE NULL END AS current_holder
         FROM files f
+        LEFT JOIN courts c ON c.court_id = f.court_id
         LEFT JOIN locations l
             ON l.location_id = f.location_id AND l.workspace_id = f.workspace_id
         LEFT JOIN locations p
@@ -197,6 +199,8 @@ def _get_file_status_sync(workspace_id: int, file_reference: str) -> list[dict[s
             f.court_case_number,
             f.matter_code AS legacy_matter_code,
             f.case_name,
+            COALESCE(c.court_name, f.court_name) AS court_name,
+            f.court_id,
             f.document_type,
             f.status,
             CASE
@@ -205,6 +209,7 @@ def _get_file_status_sync(workspace_id: int, file_reference: str) -> list[dict[s
             END AS recorded_location,
             CASE WHEN f.status = 'Borrowed' THEN u.username ELSE NULL END AS current_holder
         FROM files f
+        LEFT JOIN courts c ON c.court_id = f.court_id
         LEFT JOIN locations l
             ON l.location_id = f.location_id AND l.workspace_id = f.workspace_id
         LEFT JOIN locations p

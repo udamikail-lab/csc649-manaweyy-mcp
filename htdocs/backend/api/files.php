@@ -45,12 +45,26 @@ function file_metadata_values(array $data): array {
     ];
 }
 
+function resolve_court_reference(PDO $pdo, ?string $name, ?string $existing_id = null): array {
+    if ($name === null || $name === '') return [null, null];
+    if ($existing_id !== null) {
+        $stmt = $pdo->prepare('SELECT court_name FROM courts WHERE court_id = ?');
+        $stmt->execute([$existing_id]);
+        if ($stmt->fetchColumn() === $name) return [$existing_id, null];
+    }
+    $stmt = $pdo->prepare('SELECT court_id FROM courts WHERE court_name = ? LIMIT 2');
+    $stmt->execute([$name]);
+    $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    return count($ids) === 1 ? [$ids[0], null] : [null, $name];
+}
+
 function get_file(PDO $pdo, int $workspace_id, int $file_id) {
     $stmt = $pdo->prepare("
-        SELECT *
-        FROM files
-        WHERE workspace_id = ?
-        AND file_id = ?
+        SELECT f.*, COALESCE(c.court_name, f.court_name) AS court_name
+        FROM files f
+        LEFT JOIN courts c ON c.court_id = f.court_id
+        WHERE f.workspace_id = ?
+        AND f.file_id = ?
         LIMIT 1
     ");
     $stmt->execute([$workspace_id, $file_id]);
@@ -128,9 +142,11 @@ try {
         $stmt = $pdo->prepare("
             SELECT
                 f.*,
+                COALESCE(c.court_name, f.court_name) AS court_name,
                 l.location_name,
                 u.username AS borrowed_by_username
             FROM files f
+            LEFT JOIN courts c ON c.court_id = f.court_id
             LEFT JOIN locations l ON l.location_id = f.location_id
             LEFT JOIN users u ON u.user_id = f.borrowed_by
             WHERE f.workspace_id = ?
@@ -172,13 +188,14 @@ try {
             $borrowed_at_sql = "NOW()";
         }
 
+        [$court_id, $stored_court_name] = resolve_court_reference($pdo, $metadata['court_name']);
         $pdo->beginTransaction();
 
         $stmt = $pdo->prepare("
             INSERT INTO files
-                (workspace_id, file_name, description, location_id, status, firm_matter_id, client_reference, court_case_number, case_name, court_name, filing_date, nature_of_suit, document_type, tags, borrowed_by, borrowed_at, qr_code, created_at, updated_at)
+                (workspace_id, file_name, description, location_id, status, firm_matter_id, client_reference, court_case_number, case_name, court_name, filing_date, nature_of_suit, document_type, tags, borrowed_by, borrowed_at, qr_code, court_id, created_at, updated_at)
             VALUES
-                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, $borrowed_at_sql, NULL, NOW(), NOW())
+                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, $borrowed_at_sql, NULL, ?, NOW(), NOW())
         ");
         $stmt->execute([
             $workspace_id,
@@ -190,12 +207,13 @@ try {
             $metadata['client_reference'],
             $metadata['court_case_number'],
             $metadata['case_name'],
-            $metadata['court_name'],
+            $stored_court_name,
             $metadata['filing_date'],
             $metadata['nature_of_suit'],
             $metadata['document_type'],
             $metadata['tags'],
-            $borrowed_by
+            $borrowed_by,
+            $court_id
         ]);
 
         $file_id = (int)$pdo->lastInsertId();
@@ -265,6 +283,7 @@ try {
             fail('File not found', 404);
         }
 
+        [$court_id, $stored_court_name] = resolve_court_reference($pdo, $metadata['court_name'], $old['court_id'] ?? null);
         $new = [
             'file_name' => $file_name,
             'description' => $description,
@@ -304,6 +323,7 @@ try {
                 court_case_number = ?,
                 case_name = ?,
                 court_name = ?,
+                court_id = ?,
                 filing_date = ?,
                 nature_of_suit = ?,
                 document_type = ?,
@@ -324,7 +344,8 @@ try {
             $metadata['client_reference'],
             $metadata['court_case_number'],
             $metadata['case_name'],
-            $metadata['court_name'],
+            $stored_court_name,
+            $court_id,
             $metadata['filing_date'],
             $metadata['nature_of_suit'],
             $metadata['document_type'],

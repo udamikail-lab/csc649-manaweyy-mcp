@@ -1,0 +1,8 @@
+{
+  "source": "CourtListener courts-2026-09-30.csv.bz2",
+  "workspace_id": 1,
+  "source_files": 2000,
+  "court_directory_rows": 188,
+  "verified_linked": 2000,
+  "mismatches": []
+}

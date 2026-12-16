@@ -24,7 +24,7 @@ class CourtSearchTests(unittest.TestCase):
     def test_parameters_only_match_court_field(self):
         conditions, values = court_search_conditions("KL")
         self.assertEqual(len(conditions), 1)
-        self.assertIn("LOWER(f.court_name) REGEXP %s", conditions[0])
+        self.assertIn("LOWER(COALESCE(c.court_name, f.court_name)) REGEXP %s", conditions[0])
         self.assertIn("(^|[^a-z0-9])kl([^a-z0-9]|$)", values)
         self.assertNotIn("location_name", conditions[0])
         self.assertEqual(court_search_conditions("court di mana"), ([], []))
