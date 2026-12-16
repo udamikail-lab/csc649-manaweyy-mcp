@@ -110,8 +110,8 @@ def _search_files_sync(workspace_id: int, query: str, limit: int) -> list[dict[s
     parameters: list[Any] = [workspace_id]
     for term in terms:
         escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        pattern = f"%{escaped}%"
-        term_groups.append("(" + " OR ".join(f"{field} LIKE %s" for field in match_fields) + ")")
+        pattern = f"%{escaped.lower()}%"
+        term_groups.append("(" + " OR ".join(f"LOWER({field}) LIKE %s" for field in match_fields) + ")")
         parameters.extend([pattern] * len(match_fields))
 
     sql = f"""
