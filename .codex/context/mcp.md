@@ -132,3 +132,5 @@ Inputs: API key, system instructions, recent history, message, MCP URL and signe
 ### `chatbot_post_json()` and `chatbot_mcp_call()`
 
 `chatbot_post_json()` makes JSON POST requests and identifies provider in sanitized errors; `chatbot_mcp_call()` allowlists the two read-only MCP tools and uses the signed workspace token. Both are called by `chatbot_deepseek_answer()` and the existing Gemini flow.
+
+The chatbot system instructions require topic recommendations to copy each file’s own recorded case type and distinguish Fair Standards/FLSA from broader Labor categories. Model compliance remains probabilistic; verify against MCP data.
