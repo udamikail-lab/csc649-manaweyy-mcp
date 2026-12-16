@@ -21,11 +21,12 @@ if ($message === '' || strlen($message) > 2000) {
 }
 
 $api_key = getenv('GEMINI_API_KEY') ?: '';
+$deepseek_key = getenv('DEEPSEEK_API_KEY') ?: '';
 $mcp_url = rtrim(getenv('MANAWEYY_MCP_URL') ?: '', '/');
 $mcp_secret = getenv('MANAWEYY_MCP_SHARED_SECRET') ?: '';
 $model = getenv('GEMINI_MODEL') ?: 'gemini-flash-latest';
 
-if ($api_key === '' || $mcp_url === '' || $mcp_secret === '') {
+if (($api_key === '' && $deepseek_key === '') || $mcp_url === '' || $mcp_secret === '') {
     fail('The file assistant has not been configured yet', 503);
 }
 
@@ -80,7 +81,8 @@ function chatbot_post_json(string $url, array $body, array $headers, int $timeou
     $curl_error = curl_errno($ch);
     $decoded = is_string($raw) ? json_decode($raw, true) : null;
     if ($status < 200 || $status >= 300 || !is_array($decoded)) {
-        $service = parse_url($url, PHP_URL_HOST) === 'generativelanguage.googleapis.com' ? 'Gemini' : 'MCP';
+        $host = parse_url($url, PHP_URL_HOST);
+        $service = $host === 'generativelanguage.googleapis.com' ? 'Gemini' : ($host === 'api.deepseek.com' ? 'DeepSeek' : 'MCP');
         throw new RuntimeException($service . ' request failed (HTTP ' . $status . ', cURL ' . $curl_error . ')', $status);
     }
     return $decoded;
@@ -105,7 +107,54 @@ function chatbot_mcp_call(string $url, string $token, string $name, array $argum
     return ['result' => implode("\n", $parts)];
 }
 
+function chatbot_deepseek_answer(string $key, string $instructions, array $history, string $message, string $mcp_url, string $mcp_token): string {
+    $messages = [['role' => 'system', 'content' => $instructions]];
+    foreach (array_slice($history, -8) as $entry) {
+        if (!is_array($entry) || !in_array($entry['role'] ?? '', ['user', 'assistant'], true)) continue;
+        $text = trim((string)($entry['content'] ?? ''));
+        if ($text !== '') $messages[] = ['role' => $entry['role'], 'content' => substr($text, 0, 10000)];
+    }
+    $messages[] = ['role' => 'user', 'content' => substr($message, 0, 2000)];
+    $tools = [
+        ['type' => 'function', 'function' => ['name' => 'search_file_metadata', 'description' => 'Search recorded file metadata in the current workspace.', 'parameters' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string'], 'limit' => ['type' => 'integer'], 'scope' => ['type' => 'string', 'enum' => ['all', 'case_type']]], 'required' => ['query']]]],
+        ['type' => 'function', 'function' => ['name' => 'get_file_status', 'description' => 'Find status, recorded location and holder by exact file reference.', 'parameters' => ['type' => 'object', 'properties' => ['file_reference' => ['type' => 'string']], 'required' => ['file_reference']]]]
+    ];
+    for ($round = 0; $round < 5; $round++) {
+        $body = ['model' => 'deepseek-flash', 'messages' => $messages, 'thinking' => ['type' => 'disabled'], 'max_tokens' => 2048];
+        if ($round < 4) $body['tools'] = $tools;
+        $response = chatbot_post_json('https://api.deepseek.com/chat/completions', $body, ['Authorization: Bearer ' . $key], 45);
+        $answer = $response['choices'][0]['message'] ?? null;
+        if (!is_array($answer)) throw new RuntimeException('Empty DeepSeek response');
+        $calls = $answer['tool_calls'] ?? [];
+        if (!$calls) {
+            $text = trim((string)($answer['content'] ?? ''));
+            if ($text === '') throw new RuntimeException('Empty DeepSeek reply');
+            return $text;
+        }
+        if (!is_array($calls) || count($calls) > 4 || $round === 4) throw new RuntimeException('Assistant exceeded tool call limit');
+        $messages[] = ['role' => 'assistant', 'content' => $answer['content'] ?? null, 'tool_calls' => $calls];
+        foreach ($calls as $call) {
+            $id = (string)($call['id'] ?? '');
+            $name = (string)($call['function']['name'] ?? '');
+            $arguments = json_decode((string)($call['function']['arguments'] ?? ''), true);
+            if ($id === '' || !is_array($arguments)) throw new RuntimeException('Invalid assistant tool call');
+            $result = chatbot_mcp_call($mcp_url, $mcp_token, $name, $arguments);
+            $messages[] = ['role' => 'tool', 'tool_call_id' => $id, 'content' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)];
+        }
+    }
+    throw new RuntimeException('Assistant exceeded tool call limit');
+}
+
 $history = $data['history'] ?? [];
+if ($deepseek_key !== '') {
+    try {
+        $reply = chatbot_deepseek_answer($deepseek_key, $instructions, is_array($history) ? $history : [], $message, $mcp_url, $mcp_token);
+        ok(['reply' => $reply], 'Assistant reply ready');
+    } catch (Throwable $e) {
+        error_log('Manaweyy assistant request failed: ' . $e->getMessage());
+        fail('The file assistant is unavailable right now. Please try again.', $e->getCode() === 429 ? 429 : 502);
+    }
+}
 $contents = [];
 if (is_array($history)) foreach (array_slice($history, -8) as $entry) {
     if (!is_array($entry) || !in_array($entry['role'] ?? '', ['user', 'assistant'], true)) continue;

@@ -4,7 +4,7 @@ Last verified: 2026-12-14. Confidence: HIGH for the two read-only tool definitio
 
 ## Architecture and security boundary
 
-Browser widget → same-origin PHP session endpoint → Gemini generateContent API → PHP tool bridge → two remote read-only MCP tools → MCP VM → read-only MySQL account. No Chatwoot. The chatbot/MCP never reads physical file bytes or OCR text. Add File camera OCR is browser-local; only user-reviewed metadata is sent to PHP and later searchable by MCP. Metadata and tool results are sent to Gemini to formulate chatbot answers. Google AI Studio free-tier data terms apply; use synthetic records.
+Browser widget → same-origin PHP session endpoint → DeepSeek chat completions API (when configured), otherwise Gemini generateContent API → PHP tool bridge → two remote read-only MCP tools → MCP VM → read-only MySQL account. No Chatwoot. The chatbot/MCP never reads physical file bytes or OCR text. Add File camera OCR is browser-local; only user-reviewed metadata is sent to PHP and later searchable by MCP. Metadata and tool results are sent to the configured AI provider to formulate chatbot answers. Google AI Studio free-tier data terms apply; use synthetic records.
 
 The PHP route checks current session and workspace membership, then signs `user_id`, `workspace_id`, audience URL and expiry. MCP verifies signature, expiry and audience. Neither MCP tool accepts a workspace argument; both use only `workspace_id` from verified token claims. Use a dedicated MySQL account restricted to SELECT on `files`, `locations` and `users`.
 
@@ -120,3 +120,15 @@ The sequential 50-question live pass received 50 responses but exposed false neg
 The follow-up 50-question evaluation is in `dataset/courtlistener/retest_50_after_fix/REPORT.md`. It recorded 29 pass, 14 partial and 7 fail by exploratory manual criteria before the subsequent history and disability fixes; all 50 got a response. A targeted retest after those fixes returned all five previously listed Borrowed files, limited Room A results to the prior list, matched disability cases and refused a move request in Malay. The full suite was not rerun after the additional fix. The prompt now distinguishes requests for broad topic examples from attempts to identify one specific case, since an insurance question was incorrectly blocked by a request for an ID.
 
 Runtime repair: live Gemini 503 errors reached the user when the fallback model failed once. The Gemini loop now retries the fallback once after two seconds for transport errors and HTTP 429/500/502/503/504, then reports failure if the retry also fails. The existing primary retry and allowlisted MCP boundary remain unchanged. Retries are bounded and do not guarantee service availability or expand Gemini quota.
+
+## DeepSeek provider (2026-12-16)
+
+`htdocs/backend/api/chatbot.php` selects DeepSeek when `DEEPSEEK_API_KEY` is set; otherwise the existing Gemini path remains active. The server-side key is never sent to the browser. Provider availability, account balance, and production configuration must be verified separately.
+
+### `chatbot_deepseek_answer()`
+
+Inputs: API key, system instructions, recent history, message, MCP URL and signed workspace token. Returns assistant reply text. Calls DeepSeek chat completions with `deepseek-flash` and thinking disabled. Converts model tool calls for `search_file_metadata` and `get_file_status` into `chatbot_mcp_call()` requests and appends tool results before requesting an answer. Allows four tool rounds and at most four calls per round; rejects malformed calls and empty replies. Side effects: NETWORK to DeepSeek and signed read-only MCP endpoint. Called by the session-protected chatbot route. Failures result in the route's generic 502 or 429. Changes affect chatbot answers and workspace metadata sent to the provider. Coverage: local mocked tool round-trip and PHP lint; production DeepSeek integration requires a configured key and live verification.
+
+### `chatbot_post_json()` and `chatbot_mcp_call()`
+
+`chatbot_post_json()` makes JSON POST requests and identifies provider in sanitized errors; `chatbot_mcp_call()` allowlists the two read-only MCP tools and uses the signed workspace token. Both are called by `chatbot_deepseek_answer()` and the existing Gemini flow.
