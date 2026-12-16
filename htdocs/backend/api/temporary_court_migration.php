@@ -25,6 +25,13 @@ try {
         if (!$constraint) $pdo->exec($statements[2]);
         ok(['schema_ready' => true]);
     }
+    if ($action === 'grant_reader') {
+        $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
+        if (!is_string($database) || !preg_match('/^[a-zA-Z0-9_]+$/D', $database)) fail('Invalid database', 500);
+        $pdo->query("SHOW GRANTS FOR 'mcp_reader'@'%'")->fetchAll();
+        $pdo->exec("GRANT SELECT ON `$database`.`courts` TO 'mcp_reader'@'%'");
+        ok(['reader_courts_select' => true]);
+    }
     $rows = $data['rows'] ?? null;
     if (!is_array($rows) || count($rows) < 1 || count($rows) > 200) fail('Invalid batch', 422);
     if ($action === 'seed') {
