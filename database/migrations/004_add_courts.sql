@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS courts (
+    court_id VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    court_name VARCHAR(180) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE files ADD COLUMN court_id VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL;
+
+ALTER TABLE files ADD CONSTRAINT fk_files_court
+    FOREIGN KEY (court_id) REFERENCES courts(court_id);
