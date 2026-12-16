@@ -50,8 +50,10 @@ try {
     if ($action === 'grant_reader') {
         $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
         if (!is_string($database) || !preg_match('/^[a-zA-Z0-9_]+$/D', $database)) fail('Invalid database', 500);
-        $pdo->query("SHOW GRANTS FOR 'mcp_reader'@'%'")->fetchAll();
-        $pdo->exec("GRANT SELECT ON `$database`.`courts` TO 'mcp_reader'@'%'");
+        $accounts = $pdo->query("SELECT User, Host FROM mysql.user WHERE User = 'mcp_reader' OR User LIKE '%.mcp_reader'")->fetchAll();
+        if (count($accounts) !== 1 || $accounts[0]['Host'] !== '%') fail('Reader account is ambiguous', 409);
+        $account = $pdo->quote($accounts[0]['User']) . '@' . $pdo->quote($accounts[0]['Host']);
+        $pdo->exec("GRANT SELECT ON `" . $database . "`.`courts` TO " . $account);
         ok(['reader_courts_select' => true]);
     }
     $rows = $data['rows'] ?? null;
