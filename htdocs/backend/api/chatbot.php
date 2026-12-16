@@ -67,13 +67,14 @@ $instructions .= " Metadata search matches literal words and requires every sear
 $instructions .= " If a broad legal-topic search has no results, try at least one genuinely different single-word category before concluding, within the tool limit. For detention by immigration, possible metadata labels include immigration and habeas. State which terms did not match instead of claiming the entire database contains no relevant records.";
 $instructions .= " Today in UTC is " . gmdate('Y-m-d') . ". Use this date to interpret relative dates; never guess the current year. If the user has not identified which company, person, matter or case they mean, ask for that identifying detail before listing or guessing specific cases.";
 $instructions .= " For topic or legal practice recommendations, use search_file_metadata with scope case_type so the query matches the recorded case type, not a company name. Do not recommend a case solely because a substring appears in a party name. Return candidates only as potentially relevant and explain the recorded case type. Case-type searches exclude records with missing categories, and categories alone cannot prove a specific claim or file contents. For an actual named party or file reference use scope all. If a topic search has no candidates, explain the search may be incomplete.";
+$instructions .= " When the user refers to an earlier list, filter that list instead of presenting unrelated new search results as if they were previously shown. If the earlier list is unavailable or incomplete, explicitly say so and ask to repeat the search. Reply in the language of the user's latest message; Malay or Manglish questions should receive Malay or Manglish, never Portuguese unless explicitly requested.";
 
 function chatbot_post_json(string $url, array $body, array $headers, int $timeout = 30): array {
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => $timeout,
         CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json'], $headers),
-        CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
+        CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)]);
     $raw = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $curl_error = curl_errno($ch);
@@ -110,7 +111,7 @@ if (is_array($history)) foreach (array_slice($history, -8) as $entry) {
     if (!is_array($entry) || !in_array($entry['role'] ?? '', ['user', 'assistant'], true)) continue;
     $text = trim((string)($entry['content'] ?? ''));
     if ($text !== '') $contents[] = ['role' => $entry['role'] === 'assistant' ? 'model' : 'user',
-        'parts' => [['text' => substr($text, 0, 1200)]]];
+        'parts' => [['text' => substr($text, 0, 10000)]]];
 }
 $contents[] = ['role' => 'user', 'parts' => [['text' => substr($message, 0, 2000)]]];
 $tools = [['functionDeclarations' => [

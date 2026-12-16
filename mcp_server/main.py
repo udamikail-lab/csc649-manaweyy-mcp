@@ -113,6 +113,8 @@ def _search_files_sync(workspace_id: int, query: str, limit: int, scope: str = "
     term_groups: list[str] = []
     parameters: list[Any] = [workspace_id]
     for term in terms:
+        if scope == "case_type" and term.casefold() in ("disability", "disabilities"):
+            term = "disabilit"
         escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped.lower()}%"
         term_groups.append("(" + " OR ".join(f"LOWER({field}) LIKE %s" for field in match_fields) + ")")
