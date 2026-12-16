@@ -25,6 +25,14 @@ try {
         if (!$constraint) $pdo->exec($statements[2]);
         ok(['schema_ready' => true]);
     }
+    if ($action === 'list_readers') {
+        try {
+            $accounts = $pdo->query("SELECT User, Host FROM mysql.user WHERE User LIKE '%mcp%' OR User LIKE '%reader%' OR User LIKE '%readonly%'")->fetchAll();
+            ok(['accounts' => $accounts]);
+        } catch (PDOException $e) {
+            ok(['available' => false, 'driver_code' => $e->errorInfo[1] ?? null]);
+        }
+    }
     if ($action === 'inspect_access') {
         $result = [];
         foreach (["CURRENT_USER", "'mcp_reader'@'%'", "'manaweyy_readonly'@'%'"] as $account) {
